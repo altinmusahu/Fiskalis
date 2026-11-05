@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* Fiskalis brand palette. The marketing site is light-only by design. */
+@theme {
+  --color-navy: #182f5e;
+  --color-navy-soft: #24407a;
+  --color-cream: #f7f1e8;
+  --color-sand: #f3ebde;
+  --color-orange: #ff6a4a;
+  --color-orange-deep: #c8452b;
+  --color-yellow: #ffc34d;
+  --color-green: #2f7d4f;
+  --color-green-soft: #dcefe2;
+  --color-ink-muted: #4a5875;
+
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-lora), ui-serif, Georgia, serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-navy);
+}
+
+/* Saw-tooth edge between sections (see <Zigzag />). Square 24px tiles; the
+   visible half shows one row of triangles 12px tall. */
+.zigzag {
+  height: 12px;
+  background-repeat: repeat-x;
+  background-size: 24px 24px;
+}
+/* Teeth pointing up (place at the top of a coloured section). */
+.zigzag-up {
+  background-image: linear-gradient(45deg, var(--zz) 50%, transparent 50%),
+    linear-gradient(-45deg, var(--zz) 50%, transparent 50%);
+  background-position: 0 0;
+}
+/* Teeth pointing down (place at the bottom of a coloured section). */
+.zigzag-down {
+  background-image: linear-gradient(135deg, var(--zz) 50%, transparent 50%),
+    linear-gradient(225deg, var(--zz) 50%, transparent 50%);
+  background-position: 0 100%;
+}
+
+/* FAQ disclosure marker */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary .faq-marker {
+  transition: transform 150ms ease;
+}
+details[open] > summary .faq-marker {
+  transform: rotate(90deg);
+}

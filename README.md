@@ -1,1 +1,156 @@
 # Fiskalis
+
+Full-stack Next.js app (frontend + API) backed by PostgreSQL and S3-compatible object storage, deployed on Railway.
+
+Fiskalis collects documents; it doesn't prepare tax returns. Clients log in by SMS code, answer the registration questions, photograph the documents on their checklist and send them to an advisor, who prepares the return in their own software.
+
+**Stack:** Next.js 16 (App Router, TypeScript, Tailwind) · Drizzle ORM + drizzle-kit (schema & migrations) · `pg` · Zod (validation) · AWS SDK v3 (S3-compatible storage)
+
+## Project structure
+
+```
+src/
+├── app/                         # Next.js App Router (UI + HTTP layer)
+│   ├── page.tsx
+│   └── api/                     # Route handlers = "routes/controllers"
+│       ├── health/route.ts
+│       └── files/
+│           ├── route.ts         # GET list, POST upload
+│           └── [id]/route.ts    # GET one, DELETE
+└── server/                      # Backend — never imported by client components
+    ├── config/env.ts            # Zod-validated env vars (lazy, typed)
+    ├── db/
+    │   ├── client.ts            # pg Pool + Drizzle instance, transactions
+    │   ├── migrate.ts           # Applies migrations (Railway pre-deploy)
+    │   └── schema/              # Table definitions (source of truth for migrations)
+    │       ├── _columns.ts      # Shared id / created_at / updated_at
+    │       ├── files.ts
+    │       └── index.ts         # Re-export every table here
+    ├── lib/
+    │   ├── errors.ts            # AppError, NotFoundError, ValidationError, ...
+    │   └── http.ts              # route() wrapper, ok/created/noContent, parseJson/Query/Params
+    ├── storage/storage.ts       # Storage interface + S3 implementation
+    └── modules/                 # One folder per domain feature
+        └── files/
+            ├── files.validation.ts   # Zod request schemas
+            ├── files.dto.ts          # Response shapes + mappers
+            ├── files.repository.ts   # DB queries only
+            ├── files.service.ts      # Business logic
+            └── index.ts              # Wires dependencies, public API of the module
+drizzle/                         # Generated SQL migrations (commit these)
+```
+
+### Request flow
+
+```
+route.ts  →  service  →  repository  →  Postgres
+   │            └──────→  storage     →  Bucket
+   └── validates input (Zod), returns JSON via ok()/created()
+```
+
+- **Route** (`app/api/**/route.ts`): thin. Parse and validate input, call one service method, return a response. Wrap every handler in `route()`, which converts thrown `AppError`s into `{ error: { code, message, details } }` with the right status code. It also opts the handler out of build-time prerendering.
+- **Service**: business rules and orchestration. Throws domain errors (`NotFoundError`, ...). Has no knowledge of HTTP or `Request`.
+- **Repository**: Drizzle queries only. Accepts a `DbExecutor`, so it works with the root db or inside a transaction (`withTransaction(tx => repo.withExecutor(tx)...)`).
+- **Schema**: Drizzle tables in `server/db/schema`. drizzle-kit diffs these to generate SQL migrations.
+- **DTO**: maps DB rows to API responses, so internal columns don't leak.
+
+Successful responses use the shape `{ "data": ... }`.
+
+### CRUD building blocks (`src/server/lib/crud/`)
+
+- `BaseRepository<typeof table>`: `findById`, `list({ filters, limit, offset })`, `create`, `update`, `delete`. Override `orderBy()` for a different default sort, or add custom query methods.
+- `CrudService<typeof table>`: the same operations plus 404 handling and pagination. Override `create` / `update` / `delete` (and call `super`) to add business rules, or override `toDto` to hide fields.
+- `collectionRoutes(module)` / `itemRoutes(module)`: generate the route handlers. Input is validated before the service is built.
+- `lib/db-errors.ts`: Postgres constraint violations become client errors. Unique violations return 409, missing references 400, deleting something still referenced 409, and failed checks 400.
+
+### Adding a new module (e.g. `invoices`)
+
+1. Create `src/server/db/schema/invoices.ts` (spread `...baseColumns`) and export it from `schema/index.ts`.
+2. Run `npm run db:generate -- --name add_invoices`, review the SQL in `drizzle/`, then run `npm run db:migrate`.
+3. Create `src/server/modules/invoices/`, copying a simple module such as `cantons`:
+   - `invoices.validation.ts`: `createInsertSchema(invoices, {...overrides}).omit(systemColumns)`, plus update and list schemas
+   - `invoices.repository.ts`: `class InvoicesRepository extends BaseRepository<typeof invoices>`
+   - `invoices.service.ts`: `class InvoicesService extends CrudService<typeof invoices>`
+   - `index.ts`: `export const invoicesModule = { service, schemas } satisfies CrudModule`
+4. Add `src/app/api/invoices/route.ts` with `export const { GET, POST } = collectionRoutes(invoicesModule)`, and `[id]/route.ts` with `export const { GET, PATCH, DELETE } = itemRoutes(invoicesModule)`.
+
+## Local development
+
+```bash
+cp .env.example .env.local
+docker compose up -d          # Postgres on :5432, MinIO (S3) on :9000, console on :9001
+npm install
+npm run db:migrate
+npm run dev                   # http://localhost:3000
+```
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm run lint` / `typecheck` | ESLint / TypeScript |
+| `npm run db:generate` | Generate a SQL migration from schema changes |
+| `npm run db:migrate` | Apply pending migrations |
+| `npm run db:push` | Push schema directly without a migration (local prototyping only) |
+| `npm run db:studio` | Drizzle Studio DB browser |
+
+## Deploying to Railway
+
+1. **App service:** create a project → *Deploy from GitHub repo* → select this repo. `railway.json` configures the build, runs `npm run db:migrate` as the pre-deploy command, and sets the healthcheck to `/api/health`.
+2. **Database:** *+ New → Database → PostgreSQL*.
+3. **Storage:** *+ New → Bucket*.
+4. **Variables** on the app service (use Railway variable references so the values stay in sync; adjust `Postgres` / `Bucket` to your service names):
+
+   ```
+   DATABASE_URL=${{Postgres.DATABASE_URL}}
+   S3_ENDPOINT=${{Bucket.ENDPOINT}}
+   S3_REGION=${{Bucket.REGION}}
+   S3_BUCKET=${{Bucket.BUCKET}}
+   S3_ACCESS_KEY_ID=${{Bucket.ACCESS_KEY_ID}}
+   S3_SECRET_ACCESS_KEY=${{Bucket.SECRET_ACCESS_KEY}}
+   ```
+
+   The bucket's *Credentials* tab lists the exact variable names it exposes. Use `DATABASE_URL` (private network), not `DATABASE_PUBLIC_URL`.
+5. Generate a public domain for the app service under *Settings → Networking*.
+
+## Data model
+
+| Area | Tables |
+| --- | --- |
+| Login | `users` (phone in E.164 = login, no password; roles client / advisor / admin), `otp_codes` (hashed SMS/voice codes), `user_sessions` (hashed refresh tokens), `consents` (nLPD) |
+| Household | `persons` (self, spouse, children with school and custody). No AVS/AHV number is stored anywhere. |
+| Yearly file | `dossiers` (one per client per tax year: canton, civil status, address, advisor, status, price), `situations` (one row per answer: work, commute, housing, finance) |
+| Checklist | `document_types` (labels may contain `{firstName}`), `document_rules` (when a type is required, JSON condition, optionally per canton), `checklist_items` (what a dossier needs and its status) |
+| Uploads | `documents` (one per checklist item, merged PDF + virus-scan status), `document_pages`, `files` (every stored object) |
+| Advisor | `messages`, `access_logs` (kept when the user or dossier is deleted) |
+| Billing & signing | `price_plans` (not seeded: prices still to be decided), `payments`, `signature_requests` |
+| Reference | `cantons` (26, French and English names) |
+
+Seeds (in migrations): cantons, plus 43 document types and rules from section 7 of the registration brief ("Liste des documents selon la situation"). The condition format is documented on `ChecklistCondition` in [src/server/db/schema/checklist.ts](src/server/db/schema/checklist.ts).
+
+> Requires Postgres 15+ (`checklist_items` uses `UNIQUE NULLS NOT DISTINCT`). drizzle-kit's introspection doesn't detect that option, so `npm run db:push` will keep offering to recreate that constraint; use migrations (`db:generate` + `db:migrate`), which are unaffected.
+
+## API
+
+**Swagger UI:** [/api/docs](http://localhost:3000/api/docs) · **OpenAPI 3.1 spec:** `/api/openapi.json`
+
+The spec is generated from the same Zod schemas the routes use for validation ([src/server/openapi/spec.ts](src/server/openapi/spec.ts)), so it stays in sync. To document a new CRUD module, give it a `response` schema (`createSelectSchema(table)`) and add one entry to `crudResources` in that file. The docs are on by default in development and off in production; set `API_DOCS_ENABLED=true` to enable them there.
+
+
+The CRUD endpoints below are left over from the first scaffold. The registration endpoints (`/auth/otp`, `/auth/verify`, `/me/*`) aren't built yet, and none of these routes check permissions yet.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/<resource>?page=1&pageSize=20&<filter>=…` | `{ data: { items, page, pageSize, total } }` |
+| POST | `/api/<resource>` | JSON body → `201 { data }` |
+| GET | `/api/<resource>/:id` | `{ data }` |
+| PATCH | `/api/<resource>/:id` | Partial JSON body → `{ data }` |
+| DELETE | `/api/<resource>/:id` | `204` |
+
+| Resource | Filters |
+| --- | --- |
+| `users` | phone, email, role |
+| `persons` | userId, relationship |
+| `cantons` | code |
+| `documents` | userId, checklistItemId, scanStatus |
+
+Plus `GET /api/health` and the file upload endpoints: `GET/POST /api/files` (multipart `file`) and `GET/DELETE /api/files/:id` (GET returns a presigned download URL).
