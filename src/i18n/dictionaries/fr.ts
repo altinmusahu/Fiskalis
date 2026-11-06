@@ -14,6 +14,7 @@ export const fr: Dictionary = {
       { label: "Parrainage", section: "referral" },
     ],
     getApp: "Télécharger l’app",
+    signIn: "Se connecter",
     languageLabel: "Langue",
   },
   hero: {

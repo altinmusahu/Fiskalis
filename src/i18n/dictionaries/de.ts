@@ -15,6 +15,7 @@ export const de: Dictionary = {
       { label: "Weiterempfehlen", section: "referral" },
     ],
     getApp: "App laden",
+    signIn: "Anmelden",
     languageLabel: "Sprache",
   },
   hero: {

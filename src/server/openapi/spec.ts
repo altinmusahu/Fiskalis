@@ -6,6 +6,7 @@ import { cantonsModule } from "@/server/modules/cantons";
 import { documentsModule } from "@/server/modules/documents";
 import { personsModule } from "@/server/modules/persons";
 import { usersModule } from "@/server/modules/users";
+import { clientPaths, securitySchemes } from "./client-paths";
 
 /**
  * OpenAPI 3.1 document for the API, generated from the same Zod schemas the
@@ -142,7 +143,7 @@ function crudPaths(r: CrudResource, schemaName: string) {
     [`/api/${r.path}`]: {
       get: {
         tags: [r.tag],
-        summary: `List ${r.noun}s`,
+        summary: `List ${r.noun}s (admin)`,
         description: "Paginated. Every filter is an exact match.",
         operationId: `list_${r.path}`,
         parameters: queryParameters(r.module.schemas.list),
@@ -337,6 +338,8 @@ export function buildOpenApiSpec(): JsonSchema {
                 "NOT_FOUND",
                 "CONFLICT",
                 "PAYLOAD_TOO_LARGE",
+                "TOO_MANY_REQUESTS",
+                "SERVICE_UNAVAILABLE",
                 "INTERNAL_ERROR",
               ],
             },
@@ -349,7 +352,7 @@ export function buildOpenApiSpec(): JsonSchema {
     File: toJsonSchema(fileDto, "output"),
   };
 
-  let paths: Record<string, unknown> = { ...healthPaths };
+  let paths: Record<string, unknown> = { ...healthPaths, ...clientPaths };
   for (const r of crudResources) {
     const name = schemaNameFor(r);
     schemas[name] = toJsonSchema(r.module.schemas.response, "output");
@@ -364,15 +367,18 @@ export function buildOpenApiSpec(): JsonSchema {
       version: "0.1.0",
       description:
         "Successful responses are wrapped in `{ data }`; errors are `{ error: { code, message, details? } }`.\n\n" +
-        "**No authentication yet:** every endpoint is open. Don't expose this API publicly until login is in place.",
+        "**Clients** (web and mobile app) sign in with `/api/auth/otp` + `/api/auth/verify` and use `/api/me/*`. " +
+        "The resource and file endpoints below are **admin only**.",
     },
     tags: [
       { name: "Health" },
+      { name: "Auth", description: "Sign in with a code sent by e-mail. No passwords." },
+      { name: "Me", description: "The signed-in client: onboarding, checklist, uploads, messages, account." },
       ...crudResources.map((r) => ({ name: r.tag, description: r.description })),
       { name: "Files", description: "Raw uploads stored in the S3-compatible bucket." },
     ],
     paths,
-    components: { schemas },
+    components: { schemas, securitySchemes },
   };
   return cached;
 }

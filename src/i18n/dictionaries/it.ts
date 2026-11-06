@@ -15,6 +15,7 @@ export const it: Dictionary = {
       { label: "Passaparola", section: "referral" },
     ],
     getApp: "Scarica l’app",
+    signIn: "Accedi",
     languageLabel: "Lingua",
   },
   hero: {

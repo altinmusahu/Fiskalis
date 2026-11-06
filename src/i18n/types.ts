@@ -10,6 +10,8 @@ export type Dictionary = {
     links: { label: string; section: SectionKey }[];
     /** Header button that scrolls to the download badges. */
     getApp: string;
+    /** Link to the web app's sign-in page. */
+    signIn: string;
     languageLabel: string;
   };
   hero: {

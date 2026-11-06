@@ -2,7 +2,7 @@ import { pgEnum } from "drizzle-orm/pg-core";
 
 // ── Accounts & auth ─────────────────────────────────────────────────────────
 export const userRole = pgEnum("user_role", ["client", "advisor", "admin"]);
-export const otpChannel = pgEnum("otp_channel", ["sms", "voice"]);
+export const otpChannel = pgEnum("otp_channel", ["sms", "voice", "email"]);
 
 // ── Household ───────────────────────────────────────────────────────────────
 export const personRelationship = pgEnum("person_relationship", [

@@ -26,6 +26,17 @@ const envSchema = z.object({
 
   // Upload limits
   MAX_UPLOAD_SIZE_MB: z.coerce.number().positive().default(25),
+
+  // Auth: secret used to hash one-time login codes (≥ 32 random characters).
+  // Required in production; development falls back to a fixed dev value.
+  AUTH_SECRET: z.string().min(32).optional(),
+
+  // E-mail (login codes) via Resend. Without a key, development prints the
+  // code in the server console and production refuses to send (503).
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /** Sender, e.g. "Fiskalis <login@fiskalis.ch>" — the domain must be verified in Resend. */
+  RESEND_FROM: z.string().min(3).default("Fiskalis <onboarding@resend.dev>"),
+  RESEND_API_URL: z.url().default("https://api.resend.com"),
 });
 
 export type Env = z.infer<typeof envSchema>;

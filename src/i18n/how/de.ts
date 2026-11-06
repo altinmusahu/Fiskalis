@@ -1,0 +1,91 @@
+import type { HowDictionary } from "./en";
+
+// Swiss Standard German: "ss" instead of "ß", formal "Sie".
+export const howDe: HowDictionary = {
+  meta: {
+    title: "So funktioniert’s · Fiskalis",
+    description: "Von der Anmeldung bis zur Unterschrift: jeder Bildschirm von Fiskalis, Schritt für Schritt. Rund 15 Minuten Ihrer Zeit, am Handy oder am Computer.",
+  },
+  hero: {
+    eyebrow: "So funktioniert’s",
+    title: "Von der Anmeldung bis zur Unterschrift in",
+    titleAccent: "vier kleinen Schritten.",
+    lead: "Beantworten Sie ein paar einfache Fragen am Handy oder am Computer, fotografieren Sie Ihre Unterlagen, und Ihr Berater erledigt den Rest. So sieht es genau aus.",
+    web: "Lieber am Computer?",
+    webLink: "Auf fiskalis.ch starten",
+  },
+  stepLabel: "Schritt {n} von 4",
+  steps: {
+    welcome: {
+      kicker: "Bevor Sie beginnen",
+      title: "Lernen Sie Ihren Berater kennen",
+      text: "Öffnen Sie die App oder fiskalis.ch am Computer. Ein echter Mensch begrüsst Sie — Ihr Berater für das ganze Jahr. Noch keine Formulare.",
+      points: ["Jederzeit Französisch, Deutsch, Englisch oder Italienisch", "Dasselbe Konto am Handy und am Computer"],
+    },
+    signIn: {
+      kicker: "Anmelden",
+      title: "Kein Passwort. Nur ein Code.",
+      text: "Geben Sie Ihre E-Mail-Adresse ein, und wir schicken Ihnen einen 6-stelligen Code. Neu oder bereits Kunde — es ist derselbe Schritt.",
+      points: ["Der Code ist 10 Minuten gültig", "Nach mehreren falschen Versuchen pausiert die Anmeldung einige Minuten", "AGB und Datenschutz kommen später"],
+    },
+    dossier: {
+      title: "Ihr Dossier",
+      text: "Wo Sie am 31. Dezember wohnten und ob wir Sie schon kennen. Neukunden schicken auch die Steuererklärung des Vorjahres.",
+      points: ["Alle 26 Kantone", "Im Jahr umgezogen? Ihr Berater fragt nach der früheren Adresse"],
+    },
+    household: {
+      title: "Ihr Haushalt",
+      text: "Ihr Zivilstand am 31. Dezember und die Personen, die für Ihre Steuern zählen: Ihr Ehepartner und Ihre Kinder mit Schule und Obhut.",
+      points: ["Verheiratete reichen eine gemeinsame Steuererklärung ein", "Fügen Sie jedes Kind und jede unterstützte Person hinzu"],
+    },
+    situations: {
+      title: "Ihr Jahr",
+      text: "Arbeit, Arbeitsweg, Wohnung und Geld — ein Reiter pro Person. Jede Antwort aktualisiert Ihre persönliche Checkliste sofort.",
+      points: ["Grosse Knöpfe, kein Steuerjargon", "Die Checkliste fragt nur, was auf Sie zutrifft"],
+    },
+    paperwork: {
+      title: "Der einzige Papierkram",
+      text: "Akzeptieren Sie AGB und Datenschutzerklärung, wählen Sie Erinnerungen und unterschreiben Sie die Vollmacht, damit Ihr Berater mit dem Steueramt kommunizieren kann. Jede erwachsene Person unterschreibt einmal.",
+      points: ["Elektronische Signatur (ZertES)", "Ihre Dokumente sind verschlüsselt; nur Ihr Berater sieht sie"],
+    },
+  },
+  after: {
+    title: "Dann übernimmt",
+    titleAccent: "Ihr Berater.",
+    text: "Ihre Checkliste ist bereit. Fotografieren Sie jedes Dokument — oder laden Sie es am Computer hoch — und Ihr Berater prüft alles.",
+  },
+  cta: {
+    title: "Bereit, wenn Sie es sind.",
+    text: "Laden Sie die App oder beginnen Sie gleich am Computer. Es ist dasselbe Konto.",
+    web: "Am Computer beginnen",
+  },
+  screens: {
+    welcomeBubble: "Hallo! Ich bin Perica, Ihr Steuerberater.",
+    tapMe: "tippen Sie mich an",
+    welcomeTitle: "Ihre Steuern, erledigt von einem echten Menschen.",
+    welcomeSub: "Vom Sofa aus, in rund 15 Minuten.",
+    getStarted: "Loslegen",
+    haveAccount: "Ich habe schon ein Konto",
+    cardSalary: "Lohnausweis",
+    cardPillar: "Säule 3a",
+    signInBubble: "Kein Passwort zum Merken — ich schicke Ihnen einfach einen Code per E-Mail.",
+    signInNote: "Wenn Sie fortfahren, akzeptieren Sie, dass wir Ihnen einen Einmal-Code senden. AGB und Datenschutz kommen später.",
+    codeChange: "Ändern",
+    codeFoot: "Nach mehreren falschen Versuchen pausiert die Anmeldung einige Minuten, um Ihr Konto zu schützen.",
+    householdTitle: "Wer gehört zu Ihrem Haushalt?",
+    people: "Personen",
+    born: "geboren {date}",
+    edit: "Ändern",
+    situationsTitle: "Erzählen Sie uns von {year}",
+    homeMoney: "Wohnen & Geld",
+    paperworkTitle: "Letzter Schritt: der Papierkram",
+    paperworkSub: "Der einzige Papierkram, den Sie mit uns erledigen.",
+    privacyHint: "Ihre Dokumente sind verschlüsselt und nur Ihr Berater sieht sie.",
+    remindersHint: "Freiwillig. Sie können dies jederzeit im Konto ausschalten.",
+    mandate: "Vollmacht für Fiskalis",
+    mandateText: "Damit Ihr Berater für Sie mit dem Steueramt kommunizieren kann. Jede erwachsene Person im Dossier unterschreibt einmal.",
+    signNow: "Unterschreiben",
+    sendLink: "Link senden",
+    blocked: "AGB akzeptieren und unterschreiben, um fortzufahren",
+  },
+};

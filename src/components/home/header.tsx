@@ -17,9 +17,17 @@ export function Header({ t, locale }: { t: Dictionary["nav"]; locale: Locale }) 
           <ul className="flex items-center gap-7 text-[0.9rem] font-medium">
             {t.links.map((l) => (
               <li key={l.section}>
-                <a href={`#${SECTIONS[l.section]}`} className="hover:text-orange-deep">
+                {/* "How it works" has its own page; the others are homepage sections. */}
+                <Link
+                  href={
+                    l.section === "howItWorks"
+                      ? localizedPath(locale, "/how-it-works")
+                      : `${localizedPath(locale)}#${SECTIONS[l.section]}`
+                  }
+                  className="hover:text-orange-deep"
+                >
                   {l.label}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
@@ -29,6 +37,9 @@ export function Header({ t, locale }: { t: Dictionary["nav"]; locale: Locale }) 
           <div className="hidden sm:block">
             <LanguageSwitcher current={locale} label={t.languageLabel} variant="pill" />
           </div>
+          <Link href={localizedPath(locale, "/login")} className="hidden text-[0.9rem] font-semibold hover:text-orange-deep md:inline">
+            {t.signIn}
+          </Link>
           <a
             href={`#${SECTIONS.download}`}
             className="inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-[0.9rem] font-semibold text-white shadow-sm hover:bg-navy-soft sm:px-5"

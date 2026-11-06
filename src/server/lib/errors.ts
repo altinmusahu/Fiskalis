@@ -44,6 +44,18 @@ export class ConflictError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(message = "Too many requests, try again later", details?: unknown) {
+    super(message, 429, "TOO_MANY_REQUESTS", details);
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(message = "Service unavailable") {
+    super(message, 503, "SERVICE_UNAVAILABLE");
+  }
+}
+
 export class PayloadTooLargeError extends AppError {
   constructor(message = "Payload too large") {
     super(message, 413, "PAYLOAD_TOO_LARGE");

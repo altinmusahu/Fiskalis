@@ -1,18 +1,19 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns, E164_REGEX, tstz } from "./_columns";
+import { baseColumns, tstz } from "./_columns";
 import { otpChannel } from "./enums";
 import { users } from "./users";
 
 /**
- * One-time login codes sent by SMS or voice call. Only a hash of the code is
- * stored. No FK to users: the code is sent before the account exists.
+ * One-time login codes sent by e-mail. Only a hash of the code is stored.
+ * No FK to users: the code is sent before the account exists.
  */
 export const otpCodes = pgTable(
   "otp_codes",
   {
     ...baseColumns,
-    phone: text().notNull(),
+    /** Lower-cased e-mail address the code was sent to. */
+    email: text().notNull(),
     codeHash: text().notNull(),
     channel: otpChannel().notNull(),
     expiresAt: tstz().notNull(),
@@ -21,8 +22,7 @@ export const otpCodes = pgTable(
     usedAt: tstz(),
   },
   (t) => [
-    index("otp_codes_phone_created_at_idx").on(t.phone, t.createdAt),
-    check("otp_codes_phone_e164_ck", sql`${t.phone} ~ ${sql.raw(`'${E164_REGEX}'`)}`),
+    index("otp_codes_email_created_at_idx").on(t.email, t.createdAt),
     check("otp_codes_attempts_ck", sql`${t.attempts} >= 0`),
   ],
 );
@@ -36,6 +36,9 @@ export const userSessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     refreshTokenHash: text().notNull(),
+    /** Human-readable device, e.g. "Chrome · Windows" or "iPhone · Fiskalis app". */
+    deviceLabel: text(),
+    lastUsedAt: tstz(),
     expiresAt: tstz().notNull(),
     revokedAt: tstz(),
   },

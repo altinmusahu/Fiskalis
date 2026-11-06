@@ -17,6 +17,9 @@ export const documentTypes = pgTable(
     code: text().notNull(),
     labelFr: text().notNull(),
     labelEn: text().notNull(),
+    /** German and Italian labels; null falls back to English. */
+    labelDe: text(),
+    labelIt: text(),
   },
   (t) => [uniqueIndex("document_types_code_uq").on(t.code)],
 );

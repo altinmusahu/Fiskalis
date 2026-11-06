@@ -1,0 +1,91 @@
+import type { HowDictionary } from "./en";
+
+// Swiss Italian, formal "Lei".
+export const howIt: HowDictionary = {
+  meta: {
+    title: "Come funziona · Fiskalis",
+    description: "Dall’iscrizione alla firma: ogni schermata di Fiskalis, passo dopo passo. Circa 15 minuti del Suo tempo, sul telefono o sul computer.",
+  },
+  hero: {
+    eyebrow: "Come funziona",
+    title: "Dall’iscrizione alla firma in",
+    titleAccent: "quattro piccoli passi.",
+    lead: "Risponda a poche domande semplici sul telefono o sul computer, fotografi i Suoi documenti, e il Suo consulente fa il resto. Ecco esattamente cosa vedrà.",
+    web: "Preferisce il computer?",
+    webLink: "Inizi su fiskalis.ch",
+  },
+  stepLabel: "Passo {n} di 4",
+  steps: {
+    welcome: {
+      kicker: "Prima di iniziare",
+      title: "Conosca il Suo consulente",
+      text: "Apra l’app, o fiskalis.ch sul computer. La accoglie una persona vera — il Suo consulente per tutto l’anno. Ancora nessun modulo.",
+      points: ["Francese, tedesco, inglese o italiano, in qualsiasi momento", "Lo stesso account sul telefono e sul computer"],
+    },
+    signIn: {
+      kicker: "Accesso",
+      title: "Nessuna password. Solo un codice.",
+      text: "Inserisca il Suo indirizzo e-mail e Le inviamo un codice a 6 cifre. Nuovo cliente o già cliente — è lo stesso passo.",
+      points: ["Il codice è valido 10 minuti", "Dopo diversi tentativi errati, l’accesso si sospende per qualche minuto", "Condizioni e protezione dei dati vengono dopo"],
+    },
+    dossier: {
+      title: "Il Suo dossier",
+      text: "Dove abitava il 31 dicembre e se La conosciamo già. I nuovi clienti inviano anche la dichiarazione dell’anno scorso.",
+      points: ["Tutti i 26 cantoni", "Ha traslocato durante l’anno? Il Suo consulente chiede l’indirizzo precedente"],
+    },
+    household: {
+      title: "La Sua economia domestica",
+      text: "Il Suo stato civile al 31 dicembre e le persone che contano per le imposte: il coniuge e i figli, con scuola e custodia.",
+      points: ["Le coppie sposate presentano una sola dichiarazione", "Aggiunga ogni figlio o persona a carico"],
+    },
+    situations: {
+      title: "Il Suo anno",
+      text: "Lavoro, tragitto, abitazione e denaro — una scheda per persona. Ogni risposta aggiorna subito la Sua checklist personale.",
+      points: ["Pulsanti grandi, niente gergo fiscale", "La checklist chiede solo ciò che La riguarda"],
+    },
+    paperwork: {
+      title: "L’unica burocrazia",
+      text: "Accetti le condizioni e l’informativa sulla protezione dei dati, scelga i promemoria e firmi il mandato perché il Suo consulente tratti con l’amministrazione fiscale. Ogni adulto firma una volta.",
+      points: ["Firma elettronica (FiEle)", "I Suoi documenti sono cifrati; solo il Suo consulente li vede"],
+    },
+  },
+  after: {
+    title: "Poi il Suo consulente",
+    titleAccent: "prende in mano tutto.",
+    text: "La Sua checklist è pronta. Fotografi ogni documento — o lo carichi dal computer — e il Suo consulente verifica tutto.",
+  },
+  cta: {
+    title: "Quando vuole Lei.",
+    text: "Scarichi l’app, o inizi subito sul computer. È lo stesso account.",
+    web: "Inizia sul computer",
+  },
+  screens: {
+    welcomeBubble: "Ciao! Sono Perica, il Suo consulente fiscale.",
+    tapMe: "mi tocchi",
+    welcomeTitle: "Le Sue imposte, fatte da una persona vera.",
+    welcomeSub: "Dal divano, in circa 15 minuti.",
+    getStarted: "Inizia",
+    haveAccount: "Ho già un account",
+    cardSalary: "Certificato di salario",
+    cardPillar: "3° pilastro",
+    signInBubble: "Nessuna password da ricordare — Le invio semplicemente un codice per e-mail.",
+    signInNote: "Continuando accetta che Le inviamo un codice monouso. Condizioni e protezione dei dati vengono dopo.",
+    codeChange: "Modifica",
+    codeFoot: "Dopo diversi tentativi errati, l’accesso si sospende per qualche minuto per proteggere il Suo account.",
+    householdTitle: "Chi fa parte della Sua economia domestica?",
+    people: "Persone",
+    born: "nato/a nel {date}",
+    edit: "Modifica",
+    situationsTitle: "Ci parli del {year}",
+    homeMoney: "Casa & denaro",
+    paperworkTitle: "Ultimo passo: la burocrazia",
+    paperworkSub: "L’unica burocrazia che farà con noi.",
+    privacyHint: "I Suoi documenti sono cifrati e solo il Suo consulente li vede.",
+    remindersHint: "Facoltativo. Può disattivarlo in qualsiasi momento in Account.",
+    mandate: "Mandato per Fiskalis",
+    mandateText: "Permette al Suo consulente di trattare con l’amministrazione fiscale per Lei. Ogni adulto del dossier firma una volta.",
+    signNow: "Firma ora",
+    sendLink: "Invia un link",
+    blocked: "Accetti le condizioni e firmi per continuare",
+  },
+};

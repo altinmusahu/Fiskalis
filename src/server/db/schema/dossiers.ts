@@ -36,7 +36,8 @@ export const dossiers = pgTable(
       .notNull()
       .references(() => cantons.id, { onDelete: "restrict" }),
     clientType: clientType().notNull(),
-    civilStatus: civilStatus().notNull(),
+    /** Null until the household step is saved. */
+    civilStatus: civilStatus(),
     /** Unmarried parents only: raising the children alone or as a couple. */
     livesAlone: livesAlone(),
     /** Address on 31 December. */

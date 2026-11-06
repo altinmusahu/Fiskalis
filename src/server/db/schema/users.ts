@@ -3,20 +3,21 @@ import { check, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { baseColumns, E164_REGEX, tstz } from "./_columns";
 import { userRole } from "./enums";
 
-export const LANGUAGES = ["fr", "en", "de"] as const;
+export const LANGUAGES = ["fr", "en", "de", "it"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /**
- * Login account (client, advisor or admin). Login is by SMS code to `phone`;
- * there is no password. `email` is contact data only and is collected after
- * the phone is verified, so it is nullable.
+ * Login account (client, advisor or admin). Login is by a one-time code sent
+ * to `email` — there is no password. `phone` is optional contact data.
+ * (`email` stays nullable in the database for accounts created before e-mail login.)
  */
 export const users = pgTable(
   "users",
   {
     ...baseColumns,
     /** E.164, e.g. +41791234567. The login identifier. */
-    phone: text().notNull(),
+    /** Optional contact number, E.164 (e.g. +41791234567). */
+    phone: text(),
     email: text(),
     name: text(),
     role: userRole().notNull().default("client"),
@@ -28,7 +29,7 @@ export const users = pgTable(
     uniqueIndex("users_phone_uq").on(t.phone),
     uniqueIndex("users_email_uq").on(sql`lower(${t.email})`),
     check("users_phone_e164_ck", sql`${t.phone} ~ ${sql.raw(`'${E164_REGEX}'`)}`),
-    check("users_language_ck", sql`${t.language} in ('fr', 'en', 'de')`),
+    check("users_language_ck", sql`${t.language} in ('fr', 'en', 'de', 'it')`),
   ],
 );
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { z, type ZodType } from "zod";
-import { created, noContent, ok, parseJson, parseParams, parseQuery, route } from "@/server/lib/http";
+import { staffRoute } from "@/server/auth/route";
+import { created, noContent, ok, parseJson, parseParams, parseQuery } from "@/server/lib/http";
 
 /**
  * The service surface the generic handlers call. Declared with method syntax
@@ -30,11 +31,11 @@ const idParams = z.object({ id: z.uuid() });
 /** `GET /api/<resource>` (filters + pagination) and `POST /api/<resource>`. */
 export function collectionRoutes({ service, schemas }: CrudModule) {
   return {
-    GET: route(async (req) => {
+    GET: staffRoute(async (req) => {
       const query = parseQuery(req, schemas.list);
       return ok(await service().list(query as never));
     }),
-    POST: route(async (req) => {
+    POST: staffRoute(async (req) => {
       const input = await parseJson(req, schemas.create);
       return created(await service().create(input as never));
     }),
@@ -44,16 +45,16 @@ export function collectionRoutes({ service, schemas }: CrudModule) {
 /** `GET`, `PATCH` and `DELETE /api/<resource>/:id`. */
 export function itemRoutes({ service, schemas }: CrudModule) {
   return {
-    GET: route<IdContext>(async (_req, ctx) => {
+    GET: staffRoute<IdContext>(async (_req, ctx) => {
       const { id } = parseParams(await ctx.params, idParams);
       return ok(await service().get(id));
     }),
-    PATCH: route<IdContext>(async (req, ctx) => {
+    PATCH: staffRoute<IdContext>(async (req, ctx) => {
       const { id } = parseParams(await ctx.params, idParams);
       const input = await parseJson(req, schemas.update);
       return ok(await service().update(id, input as never));
     }),
-    DELETE: route<IdContext>(async (_req, ctx) => {
+    DELETE: staffRoute<IdContext>(async (_req, ctx) => {
       const { id } = parseParams(await ctx.params, idParams);
       await service().delete(id);
       return noContent();

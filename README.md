@@ -2,7 +2,7 @@
 
 Full-stack Next.js app (frontend + API) backed by PostgreSQL and S3-compatible object storage, deployed on Railway.
 
-Fiskalis collects documents; it doesn't prepare tax returns. Clients log in by SMS code, answer the registration questions, photograph the documents on their checklist and send them to an advisor, who prepares the return in their own software.
+Fiskalis collects documents; it doesn't prepare tax returns. Clients log in with a code sent by e-mail, answer the registration questions, photograph the documents on their checklist and send them to an advisor, who prepares the return in their own software.
 
 **Stack:** Next.js 16 (App Router, TypeScript, Tailwind) · Drizzle ORM + drizzle-kit (schema & migrations) · `pg` · Zod (validation) · AWS SDK v3 (S3-compatible storage)
 
@@ -90,6 +90,32 @@ The site is available in English, French, German and Italian:
 - Locale list and URL helpers (`localizedPath`, `parsePathname`): [src/i18n/config.ts](src/i18n/config.ts). To add a language: add it to `LOCALES`, `HTML_LANG` and `LOCALE_NAMES`, create its dictionary, and register it in `get-dictionary.ts`.
 - Each page sets `canonical` and `hreflang` links. Set `SITE_URL` (e.g. `https://fiskalis.ch`) in production so these are absolute URLs on the right domain; it defaults to `http://localhost:3000`.
 
+## Web app (signed-in area)
+
+Clients can do everything on the web as well as in the mobile app — same account, same API.
+
+| URL | Page |
+| --- | --- |
+| `/login` | Sign in or sign up: e-mail address → 6-digit code by e-mail (sent with Resend). No password. |
+| `/onboarding` | 4 steps: Dossier (client type, canton, address) → Household (you, civil status, spouse, children) → Situations (work, commute, housing, finances) → Consent. The live "checklist so far" count comes from the checklist rules. |
+| `/dossier` | The checklist, grouped by person. Upload per item, or drag files from the computer and pick the item. Several files = the pages of one document. Submit to the advisor once everything is in. |
+| `/files` | Everything sent, by tax year: view, download, delete or replace. |
+| `/messages` | Conversation with the advisor (refreshes every 20 s). |
+| `/sign` | Signature requests and payment. |
+| `/account` | Sign-in e-mail, optional mobile number, language, household, consents, signed-in devices, data export. |
+
+All pages exist in the four languages (`/fr/dossier`, …). Texts: [src/i18n/app/](src/i18n/app/).
+
+**How it fits together**
+- Sign-in rules (brief §5, applied to e-mail): code valid 10 min, single use, stored as an HMAC hash; 5 wrong codes lock the address for 15 min; resend after 30 s; max 5 codes/hour per address and 20/hour per IP. The response never reveals whether an address has an account. The e-mail ([src/server/auth/mailer.ts](src/server/auth/mailer.ts)) is sent in the page's language.
+- Sessions: random token, only its SHA-256 hash in `user_sessions`. Web = httpOnly `fiskalis_session` cookie (30 days); mobile app = `Authorization: Bearer` (send `X-Fiskalis-Client: app` to `/api/auth/verify`).
+- Server code: [src/server/auth/](src/server/auth/) (codes, sessions, e-mail) and [src/server/modules/me/](src/server/modules/me/) (onboarding, checklist engine, uploads, messages, account). Every query there is scoped to the signed-in user.
+- The old resource and file endpoints (`/api/users`, `/api/files`, …) are now **admin only**.
+
+**Not connected yet** (see the brief's "À décider"): the **e-signature** and **payment** providers, merging pages into one PDF and virus scanning (`scan_status` stays `pending`), the **advisor-side** screens (advisors' replies, "Redo" and "Validated" are data the web app already displays), and account deletion (currently via the advisor).
+
+> **E-mail sending:** without `RESEND_API_KEY`, development prints the code in the server console and production answers 503. `RESEND_FROM` defaults to Resend's test sender `onboarding@resend.dev`, which only delivers to the e-mail of your Resend account — verify your domain in Resend and set `RESEND_FROM` before going live.
+
 ## Local development
 
 ```bash
@@ -123,6 +149,10 @@ npm run dev                   # http://localhost:3000
    BUCKET=${{Bucket.BUCKET}}
    ACCESS_KEY_ID=${{Bucket.ACCESS_KEY_ID}}
    SECRET_ACCESS_KEY=${{Bucket.SECRET_ACCESS_KEY}}
+   AUTH_SECRET=<at least 32 random characters, e.g. openssl rand -base64 48>
+   RESEND_API_KEY=<from resend.com>
+   RESEND_FROM=Fiskalis <login@fiskalis.ch>   # domain must be verified in Resend
+   SITE_URL=https://fiskalis.ch
    ```
 
    The bucket's *Credentials* tab lists the exact variable names it exposes. Use `DATABASE_URL` (private network), not `DATABASE_PUBLIC_URL`.
@@ -132,7 +162,7 @@ npm run dev                   # http://localhost:3000
 
 | Area | Tables |
 | --- | --- |
-| Login | `users` (phone in E.164 = login, no password; roles client / advisor / admin), `otp_codes` (hashed SMS/voice codes), `user_sessions` (hashed refresh tokens), `consents` (nLPD) |
+| Login | `users` (e-mail = login, no password; optional phone; roles client / advisor / admin), `otp_codes` (hashed e-mail codes), `user_sessions` (hashed refresh tokens), `consents` (nLPD) |
 | Household | `persons` (self, spouse, children with school and custody). No AVS/AHV number is stored anywhere. |
 | Yearly file | `dossiers` (one per client per tax year: canton, civil status, address, advisor, status, price), `situations` (one row per answer: work, commute, housing, finance) |
 | Checklist | `document_types` (labels may contain `{firstName}`), `document_rules` (when a type is required, JSON condition, optionally per canton), `checklist_items` (what a dossier needs and its status) |
@@ -152,7 +182,9 @@ Seeds (in migrations): cantons, plus 43 document types and rules from section 7 
 The spec is generated from the same Zod schemas the routes use for validation ([src/server/openapi/spec.ts](src/server/openapi/spec.ts)), so it stays in sync. To document a new CRUD module, give it a `response` schema (`createSelectSchema(table)`) and add one entry to `crudResources` in that file. The docs are on by default in development and off in production; set `API_DOCS_ENABLED=true` to enable them there.
 
 
-The CRUD endpoints below are left over from the first scaffold. The registration endpoints (`/auth/otp`, `/auth/verify`, `/me/*`) aren't built yet, and none of these routes check permissions yet.
+Client endpoints (web and app): `/api/auth/otp`, `/api/auth/verify`, `/api/auth/logout` and `/api/me/*` (onboarding steps, checklist, documents, files, messages, submit, profile, sessions, export) — all listed in Swagger.
+
+The **admin-only** resource endpoints below are left over from the first scaffold:
 
 | Method | Path | Notes |
 | --- | --- | --- |
