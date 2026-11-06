@@ -1,21 +1,6 @@
-/**
- * Homepage copy (French). A German version can be added as content.de.ts with
- * the same shape. Values in [BRACKETS] are placeholders still to be decided.
- */
+import type { Dictionary } from "../types";
 
-/** Sign-up and login aren't built yet. */
-export const LINKS = {
-  signup: "#",
-  login: "#",
-  switchToFiskalis: "#",
-  pillarCalculator: "#",
-  pillarConditions: "#",
-  terms: "#",
-  privacy: "#",
-  cookies: "#",
-} as const;
-
-export const homeFr = {
+export const fr: Dictionary = {
   meta: {
     title: "Fiskalis — Vos impôts, faits par un humain",
     description:
@@ -23,13 +8,13 @@ export const homeFr = {
   },
   nav: {
     links: [
-      { label: "Comment ça marche", href: "#comment-ca-marche" },
-      { label: "Tarifs", href: "#tarifs" },
-      { label: "3e pilier", href: "#troisieme-pilier" },
-      { label: "Parrainage", href: "#parrainage" },
+      { label: "Comment ça marche", section: "howItWorks" },
+      { label: "Tarifs", section: "pricing" },
+      { label: "3e pilier", section: "pillar" },
+      { label: "Parrainage", section: "referral" },
     ],
-    login: "Se connecter",
-    start: "Commencer",
+    getApp: "Télécharger l’app",
+    languageLabel: "Langue",
   },
   hero: {
     badgeYear: "2025",
@@ -43,16 +28,16 @@ export const homeFr = {
       strong: "15 minutes",
       after: " de votre temps — sans imprimer, sans vous déplacer.",
     },
-    primary: "Commencer ma déclaration",
-    secondary: "Je passe à Fiskalis",
+    available: "Disponible sur iPhone et Android",
     trust: ["Documents chiffrés", "Signature électronique ZertES", "Conforme nLPD"],
     phone: {
       greeting: "Bonjour Léa,",
       title: "Plus que 2 documents et c’est bon.",
+      remaining: "documents restants",
       items: [
-        { label: "Certificat de salaire", done: false },
-        { label: "Primes assurance maladie", done: true },
-        { label: "Frais de garde", done: false },
+        { label: "Certificat de salaire", done: false, icon: "doc" },
+        { label: "Primes assurance maladie", done: true, icon: "doc" },
+        { label: "Frais de garde", done: false, icon: "home" },
       ],
       cta: "Prendre en photo",
       chatName: "Perica",
@@ -138,10 +123,10 @@ export const homeFr = {
     titleAccent: "annoncé avant.",
     subtitle: "Payez en ligne par carte ou TWINT. Votre cagnotte de parrainage est déduite automatiquement.",
     plans: [
-      { name: "Simple", text: "Salarié·e, une seule source de revenu", price: "29.99", featured: false },
-      { name: "Couple", text: "Mariés ou partenaires, avec ou sans enfants", price: "49.99", featured: false },
-      { name: "Propriétaire", text: "Hypothèque, valeur locative, frais d’entretien", price: "69.99", featured: true },
-      { name: "Indépendant", text: "Activité lucrative indépendante", price: "59.99", featured: false },
+      { id: "simple", name: "Simple", text: "Salarié·e, une seule source de revenu", featured: false },
+      { id: "couple", name: "Couple", text: "Mariés ou partenaires, avec ou sans enfants", featured: false },
+      { id: "owner", name: "Propriétaire", text: "Hypothèque, valeur locative, frais d’entretien", featured: true },
+      { id: "selfEmployed", name: "Indépendant", text: "Activité lucrative indépendante", featured: false },
     ],
     currency: "CHF",
   },
@@ -150,7 +135,6 @@ export const homeFr = {
     titleAccent: "Pour de vrai.",
     text: "Partagez votre code. Quand la déclaration de votre ami est terminée et payée, 20 CHF arrivent dans votre cagnotte — déduits de votre prochaine facture.",
     codeLabel: "Votre code",
-    code: "WELCOME20",
   },
   faq: {
     title: "Questions fréquentes",
@@ -167,15 +151,20 @@ export const homeFr = {
   footer: {
     title: "Cette année, on s’en occupe.",
     tagline: "La fiduciaire à visage humain",
-    cta: "Commencer ma déclaration",
     copyright: "© 2026 Fiskalis · fiskalis.ch",
     links: [
-      { label: "Conditions générales", href: LINKS.terms },
-      { label: "Confidentialité", href: LINKS.privacy },
-      { label: "Cookies", href: LINKS.cookies },
-      { label: "Deutsch", href: "#" },
+      { label: "Conditions générales", href: "terms" },
+      { label: "Confidentialité", href: "privacy" },
+      { label: "Cookies", href: "cookies" },
     ],
   },
+  stores: {
+    appStore: { top: "Télécharger dans l’", name: "App Store" },
+    googlePlay: { top: "DISPONIBLE SUR", name: "Google Play" },
+  },
+  notFound: {
+    title: "Page introuvable",
+    text: "Cette page n’existe pas ou a été déplacée.",
+    back: "Retour à l’accueil",
+  },
 };
-
-export type HomeContent = typeof homeFr;

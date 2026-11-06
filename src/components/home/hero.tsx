@@ -1,9 +1,10 @@
-import { LINKS, type HomeContent } from "./content.fr";
-import { ArrowRightIcon, Avatar, CheckIcon, DocIcon, HomeIcon, LockIcon, PenIcon, ShieldIcon, Tag } from "./ui";
+import type { Dictionary } from "@/i18n/types";
+import { StoreBadges } from "./store-badges";
+import { Avatar, CheckIcon, DocIcon, HomeIcon, LockIcon, PenIcon, ShieldIcon, Tag } from "./ui";
 
 const trustIcons = [LockIcon, PenIcon, ShieldIcon];
 
-export function Hero({ t }: { t: HomeContent["hero"] }) {
+export function Hero({ t, stores }: { t: Dictionary["hero"]; stores: Dictionary["stores"] }) {
   return (
     <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-10 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-14">
       <div>
@@ -34,21 +35,8 @@ export function Hero({ t }: { t: HomeContent["hero"] }) {
           {t.lead.after}
         </p>
 
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <a
-            href={LINKS.signup}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-6 py-4 font-semibold text-white shadow-md hover:bg-navy-soft"
-          >
-            {t.primary}
-            <ArrowRightIcon />
-          </a>
-          <a
-            href={LINKS.switchToFiskalis}
-            className="inline-flex items-center justify-center rounded-xl border-2 border-navy px-6 py-3.5 font-semibold hover:bg-white"
-          >
-            {t.secondary}
-          </a>
-        </div>
+        <StoreBadges t={stores} size="lg" className="mt-8" />
+        <p className="mt-3 text-[0.85rem] font-medium text-ink-muted">{t.available}</p>
 
         <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-[0.8rem] text-ink-muted">
           {t.trust.map((label, i) => {
@@ -68,7 +56,7 @@ export function Hero({ t }: { t: HomeContent["hero"] }) {
   );
 }
 
-function PhoneMockup({ t }: { t: HomeContent["hero"]["phone"] }) {
+function PhoneMockup({ t }: { t: Dictionary["hero"]["phone"] }) {
   const remaining = t.items.filter((i) => !i.done).length;
   return (
     <div className="relative mx-auto h-[500px] w-full max-w-[420px] sm:h-[540px]" aria-hidden="true">
@@ -97,13 +85,13 @@ function PhoneMockup({ t }: { t: HomeContent["hero"]["phone"] }) {
                   i.done ? "bg-green-soft text-green" : "bg-white text-navy/60"
                 }`}
               >
-                {i.done ? <CheckIcon /> : i.label.startsWith("Frais") ? <HomeIcon /> : <DocIcon />}
+                {i.done ? <CheckIcon /> : i.icon === "home" ? <HomeIcon /> : <DocIcon />}
               </span>
               {i.label}
             </li>
           ))}
         </ul>
-        <span className="sr-only">{remaining} documents restants</span>
+        <span className="sr-only">{remaining} {t.remaining}</span>
         <div className="absolute inset-x-5 bottom-7 rounded-xl bg-navy py-3 text-center text-sm font-semibold text-white">
           {t.cta}
         </div>

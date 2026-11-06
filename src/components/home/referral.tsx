@@ -1,9 +1,10 @@
-import type { HomeContent } from "./content.fr";
+import type { Dictionary } from "@/i18n/types";
+import { REFERRAL_EXAMPLE_CODE, SECTIONS } from "./links";
 import { Accent } from "./ui";
 
-export function Referral({ t }: { t: HomeContent["referral"] }) {
+export function Referral({ t }: { t: Dictionary["referral"] }) {
   return (
-    <section id="parrainage" className="mx-auto max-w-6xl scroll-mt-20 px-4 sm:px-6">
+    <section id={SECTIONS.referral} className="mx-auto max-w-6xl scroll-mt-20 px-4 sm:px-6">
       <div className="grid items-center gap-8 rounded-3xl bg-orange px-8 py-10 sm:px-10 lg:grid-cols-[1fr_auto] lg:px-12">
         <div>
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
@@ -13,7 +14,7 @@ export function Referral({ t }: { t: HomeContent["referral"] }) {
         </div>
         <div className="w-fit rotate-[3deg] rounded-xl bg-cream px-6 py-4 shadow-lg">
           <p className="text-[0.65rem] font-semibold uppercase tracking-wider">{t.codeLabel}</p>
-          <p className="mt-1 text-2xl font-bold tracking-[0.12em]">{t.code}</p>
+          <p className="mt-1 text-2xl font-bold tracking-[0.12em]">{REFERRAL_EXAMPLE_CODE}</p>
         </div>
       </div>
     </section>

@@ -1,6 +1,6 @@
-import type { HomeContent } from "./content.fr";
+import type { Dictionary } from "@/i18n/types";
 
-export function Faq({ t }: { t: HomeContent["faq"] }) {
+export function Faq({ t }: { t: Dictionary["faq"] }) {
   return (
     <section className="mx-auto max-w-3xl px-4 py-20 sm:px-6 lg:py-28">
       <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">{t.title}</h2>

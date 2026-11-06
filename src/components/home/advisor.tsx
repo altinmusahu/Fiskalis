@@ -1,7 +1,7 @@
-import type { HomeContent } from "./content.fr";
+import type { Dictionary } from "@/i18n/types";
 import { Accent, Avatar, CheckIcon, Tag } from "./ui";
 
-export function Advisor({ t }: { t: HomeContent["advisor"] }) {
+export function Advisor({ t }: { t: Dictionary["advisor"] }) {
   return (
     <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-28">
       <div className="relative mx-auto w-full max-w-sm lg:mx-0 lg:ml-10">

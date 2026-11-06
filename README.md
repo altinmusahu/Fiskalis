@@ -74,6 +74,22 @@ Successful responses use the shape `{ "data": ... }`.
    - `index.ts`: `export const invoicesModule = { service, schemas } satisfies CrudModule`
 4. Add `src/app/api/invoices/route.ts` with `export const { GET, POST } = collectionRoutes(invoicesModule)`, and `[id]/route.ts` with `export const { GET, PATCH, DELETE } = itemRoutes(invoicesModule)`.
 
+## Languages (i18n)
+
+The site is available in English, French, German and Italian:
+
+| URL | Language |
+| --- | --- |
+| `/` | English (default, no prefix) |
+| `/fr` | French |
+| `/de` | German |
+| `/it` | Italian |
+
+- Pages live under `src/app/[lang]/`. [src/proxy.ts](src/proxy.ts) rewrites unprefixed URLs to English internally (the browser keeps `/`) and redirects `/en/...` to the unprefixed URL, so each page has a single address. API routes are not affected.
+- Texts are in [src/i18n/dictionaries/](src/i18n/dictionaries/) (`en.ts`, `fr.ts`, `de.ts`, `it.ts`). They all follow the `Dictionary` type in [src/i18n/types.ts](src/i18n/types.ts), so a missing or extra key is a compile error. Values that are the same in every language (prices, links, section anchors) are in [src/components/home/links.ts](src/components/home/links.ts).
+- Locale list and URL helpers (`localizedPath`, `parsePathname`): [src/i18n/config.ts](src/i18n/config.ts). To add a language: add it to `LOCALES`, `HTML_LANG` and `LOCALE_NAMES`, create its dictionary, and register it in `get-dictionary.ts`.
+- Each page sets `canonical` and `hreflang` links. Set `SITE_URL` (e.g. `https://fiskalis.ch`) in production so these are absolute URLs on the right domain; it defaults to `http://localhost:3000`.
+
 ## Local development
 
 ```bash

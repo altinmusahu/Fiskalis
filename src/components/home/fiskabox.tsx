@@ -1,7 +1,7 @@
-import type { HomeContent } from "./content.fr";
+import type { Dictionary } from "@/i18n/types";
 import { FolderIcon } from "./ui";
 
-export function Fiskabox({ t }: { t: HomeContent["fiskabox"] }) {
+export function Fiskabox({ t }: { t: Dictionary["fiskabox"] }) {
   return (
     <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:pb-28">
       <div className="grid gap-10 rounded-3xl bg-white p-8 shadow-sm sm:p-10 lg:grid-cols-2 lg:p-12">

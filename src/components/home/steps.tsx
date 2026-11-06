@@ -1,11 +1,12 @@
-import type { HomeContent } from "./content.fr";
+import type { Dictionary } from "@/i18n/types";
+import { SECTIONS } from "./links";
 import { Accent, Zigzag } from "./ui";
 
 const tilts = ["-rotate-[1.5deg]", "rotate-[1deg]", "-rotate-[0.75deg]", "rotate-[1.25deg]"];
 
-export function Steps({ t }: { t: HomeContent["steps"] }) {
+export function Steps({ t }: { t: Dictionary["steps"] }) {
   return (
-    <section id="comment-ca-marche" className="scroll-mt-20">
+    <section id={SECTIONS.howItWorks} className="scroll-mt-20">
       <Zigzag color="var(--color-navy)" direction="up" />
       <div className="bg-navy text-cream">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">

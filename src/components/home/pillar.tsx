@@ -1,9 +1,10 @@
-import { LINKS, type HomeContent } from "./content.fr";
+import type { Dictionary } from "@/i18n/types";
+import { LINKS, SECTIONS } from "./links";
 import { Accent } from "./ui";
 
-export function Pillar({ t }: { t: HomeContent["pillar"] }) {
+export function Pillar({ t }: { t: Dictionary["pillar"] }) {
   return (
-    <section id="troisieme-pilier" className="scroll-mt-20 bg-yellow">
+    <section id={SECTIONS.pillar} className="scroll-mt-20 bg-yellow">
       <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:py-24">
         <div>
           <p className="inline-block rounded-full bg-navy px-3 py-1.5 text-[0.75rem] font-semibold text-white">

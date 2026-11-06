@@ -1,7 +1,21 @@
-import { LINKS, type HomeContent } from "./content.fr";
+import type { Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/types";
+import { LanguageSwitcher } from "./language-switcher";
+import { LINKS, SECTIONS } from "./links";
+import { StoreBadges } from "./store-badges";
 import { Accent, Zigzag } from "./ui";
 
-export function Footer({ t }: { t: HomeContent["footer"] }) {
+export function Footer({
+  t,
+  stores,
+  locale,
+  languageLabel,
+}: {
+  t: Dictionary["footer"];
+  stores: Dictionary["stores"];
+  locale: Locale;
+  languageLabel: string;
+}) {
   return (
     <footer className="mt-auto">
       <Zigzag color="var(--color-navy)" direction="up" />
@@ -12,24 +26,23 @@ export function Footer({ t }: { t: HomeContent["footer"] }) {
               <p className="text-4xl font-bold tracking-tight sm:text-5xl">{t.title}</p>
               <Accent className="mt-2 block text-lg text-yellow">{t.tagline}</Accent>
             </div>
-            <a
-              href={LINKS.signup}
-              className="w-fit rounded-xl bg-yellow px-6 py-4 font-semibold text-navy shadow-md hover:brightness-105"
-            >
-              {t.cta}
-            </a>
+            {/* Target of the header's "Get the app" button */}
+            <StoreBadges t={stores} id={SECTIONS.download} className="shrink-0 scroll-mt-28 sm:flex-nowrap" />
           </div>
-          <div className="mt-14 flex flex-col gap-4 border-t border-cream/15 pt-6 text-[0.8rem] text-cream/80 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-14 flex flex-col gap-4 border-t border-cream/15 pt-6 text-[0.8rem] text-cream/80 lg:flex-row lg:items-center lg:justify-between">
             <p>{t.copyright}</p>
-            <ul className="flex flex-wrap gap-x-6 gap-y-2">
-              {t.links.map((l) => (
-                <li key={l.label}>
-                  <a href={l.href} className="underline underline-offset-2 hover:text-yellow">
-                    {l.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-col gap-3 sm:flex-row sm:gap-8">
+              <ul className="flex flex-wrap gap-x-6 gap-y-2">
+                {t.links.map((l) => (
+                  <li key={l.href}>
+                    <a href={LINKS[l.href]} className="underline underline-offset-2 hover:text-yellow">
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <LanguageSwitcher current={locale} label={languageLabel} variant="links" />
+            </div>
           </div>
         </div>
       </div>
