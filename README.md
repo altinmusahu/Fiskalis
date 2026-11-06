@@ -118,11 +118,11 @@ npm run dev                   # http://localhost:3000
 
    ```
    DATABASE_URL=${{Postgres.DATABASE_URL}}
-   S3_ENDPOINT=${{Bucket.ENDPOINT}}
-   S3_REGION=${{Bucket.REGION}}
-   S3_BUCKET=${{Bucket.BUCKET}}
-   S3_ACCESS_KEY_ID=${{Bucket.ACCESS_KEY_ID}}
-   S3_SECRET_ACCESS_KEY=${{Bucket.SECRET_ACCESS_KEY}}
+   ENDPOINT=${{Bucket.ENDPOINT}}
+   REGION=${{Bucket.REGION}}
+   BUCKET=${{Bucket.BUCKET}}
+   ACCESS_KEY_ID=${{Bucket.ACCESS_KEY_ID}}
+   SECRET_ACCESS_KEY=${{Bucket.SECRET_ACCESS_KEY}}
    ```
 
    The bucket's *Credentials* tab lists the exact variable names it exposes. Use `DATABASE_URL` (private network), not `DATABASE_PUBLIC_URL`.

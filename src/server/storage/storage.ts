@@ -80,11 +80,11 @@ export function getStorage(): Storage {
   if (globalForStorage.__storage) return globalForStorage.__storage;
   const e = env();
   const client = new S3Client({
-    endpoint: e.S3_ENDPOINT,
-    region: e.S3_REGION,
+    endpoint: e.ENDPOINT,
+    region: e.REGION,
     forcePathStyle: e.S3_FORCE_PATH_STYLE,
-    credentials: { accessKeyId: e.S3_ACCESS_KEY_ID, secretAccessKey: e.S3_SECRET_ACCESS_KEY },
+    credentials: { accessKeyId: e.ACCESS_KEY_ID, secretAccessKey: e.SECRET_ACCESS_KEY },
   });
-  globalForStorage.__storage = new S3Storage(client, e.S3_BUCKET);
+  globalForStorage.__storage = new S3Storage(client, e.BUCKET);
   return globalForStorage.__storage;
 }

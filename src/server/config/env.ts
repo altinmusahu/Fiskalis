@@ -14,11 +14,11 @@ const envSchema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
 
   // S3-compatible object storage (Railway Bucket, AWS S3, MinIO, R2, ...)
-  S3_ENDPOINT: z.url().optional(),
-  S3_REGION: z.string().default("auto"),
-  S3_BUCKET: z.string().min(1),
-  S3_ACCESS_KEY_ID: z.string().min(1),
-  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  ENDPOINT: z.url().optional(),
+  REGION: z.string().default("auto"),
+  BUCKET: z.string().min(1),
+  ACCESS_KEY_ID: z.string().min(1),
+  SECRET_ACCESS_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: z
     .enum(["true", "false"])
     .default("false")
