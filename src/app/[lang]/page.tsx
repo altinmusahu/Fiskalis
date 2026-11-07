@@ -5,6 +5,7 @@ import { Faq } from "@/components/home/faq";
 import { Fiskabox } from "@/components/home/fiskabox";
 import { Footer } from "@/components/home/footer";
 import { Header } from "@/components/home/header";
+import { NoPassword } from "@/components/home/no-password";
 import { Hero } from "@/components/home/hero";
 import { Pillar } from "@/components/home/pillar";
 import { Pricing } from "@/components/home/pricing";
@@ -45,6 +46,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <Steps t={t.steps} />
         <Advisor t={t.advisor} />
         <Fiskabox t={t.fiskabox} />
+        <NoPassword t={t.noPassword} stores={t.stores} locale={lang} />
         <Pillar t={t.pillar} />
         <Pricing t={t.pricing} />
         <Referral t={t.referral} />

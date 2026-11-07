@@ -58,6 +58,20 @@ export type Dictionary = {
     text: string;
     tiles: { title: string; text: string }[];
   };
+  /** "No password" section: e-mail code sign-in, Face ID / fingerprint in the app. */
+  noPassword: {
+    label: string;
+    title: string;
+    titleAccent: string;
+    text: string;
+    steps: [Step, Step, Step];
+    whyTitle: string;
+    why: [string, string, string];
+    /** Texts inside the illustration. */
+    mock: { codeTitle: string; codeSent: string; unlock: string; unlockHint: string };
+    web: string;
+    webLink: string;
+  };
   pillar: {
     badge: string;
     title: string;
@@ -101,3 +115,5 @@ export type Dictionary = {
   };
   notFound: { title: string; text: string; back: string };
 };
+
+type Step = { title: string; text: string };

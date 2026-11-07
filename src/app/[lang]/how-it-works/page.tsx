@@ -22,7 +22,7 @@ import { getDictionary } from "@/i18n/get-dictionary";
 import { getHowDictionary } from "@/i18n/how";
 
 /** Example data shown in the mockups (as in the design), not the current year. */
-const EXAMPLE_YEAR = 2025;
+const EXAMPLE_YEAR = 2027;
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/how-it-works">): Promise<Metadata> {
   const { lang } = await params;

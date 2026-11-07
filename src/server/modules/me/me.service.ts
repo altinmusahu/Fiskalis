@@ -3,7 +3,7 @@ import type { Language, Person, SituationCategory } from "@/server/db/schema";
 import { normalizeSwissMobile } from "@/server/auth/phone";
 import { ConflictError, NotFoundError, ValidationError } from "@/server/lib/errors";
 import { requiredItems } from "./checklist";
-import { currentTaxYear, documentLabel, LEGAL_VERSIONS } from "./labels";
+import { currentTaxYear, documentLabel, FIRST_TAX_YEAR, LEGAL_VERSIONS, selectableTaxYears } from "./labels";
 import type { MeRepository } from "./me.repository";
 import type { DossierStep, HouseholdStep, SituationStep } from "./me.validation";
 
@@ -31,8 +31,8 @@ export class MeService {
 
   // ── Overview ───────────────────────────────────────────────────────────────
 
-  async overview(userId: string) {
-    const taxYear = currentTaxYear();
+  async overview(userId: string, year: number) {
+    const taxYear = year;
     const [user, dossier, persons] = await Promise.all([
       this.repo.findUser(userId),
       this.repo.findDossier(userId, taxYear),
@@ -74,8 +74,21 @@ export class MeService {
     };
   }
 
-  private async requireDossier(userId: string) {
-    const dossier = await this.repo.findDossier(userId, currentTaxYear());
+  /** Years for the switcher: existing dossiers plus the years a new one can be opened for. */
+  async taxYears(userId: string, active: number) {
+    // Dossiers before the first Fiskalis year (old test data) can't be selected, so they aren't listed.
+    const dossiers = (await this.repo.listDossiers(userId)).filter((d) => d.taxYear >= FIRST_TAX_YEAR);
+    const taken = new Set(dossiers.map((d) => d.taxYear));
+    return {
+      active,
+      current: currentTaxYear(),
+      dossiers: dossiers.map((d) => ({ year: d.taxYear, status: d.status })),
+      available: selectableTaxYears().filter((y) => !taken.has(y)),
+    };
+  }
+
+  private async requireDossier(userId: string, year: number) {
+    const dossier = await this.repo.findDossier(userId, year);
     if (!dossier) throw new ConflictError("Start with your dossier details first");
     return dossier;
   }
@@ -87,7 +100,7 @@ export class MeService {
   // ── Onboarding steps ───────────────────────────────────────────────────────
 
   /** Step 1: client type, canton and address on 31 December. */
-  async saveDossierStep(userId: string, input: DossierStep) {
+  async saveDossierStep(userId: string, year: number, input: DossierStep) {
     const canton = await this.repo.findCantonByCode(input.cantonCode);
     if (!canton) throw new ValidationError("Unknown canton", { fieldErrors: { cantonCode: ["Unknown canton"] } });
     const data = {
@@ -99,7 +112,7 @@ export class MeService {
       movedDuringYear: input.movedDuringYear,
     };
 
-    const existing = await this.repo.findDossier(userId, currentTaxYear());
+    const existing = await this.repo.findDossier(userId, year);
     let dossierId: string;
     if (existing) {
       this.assertEditable(existing.status);
@@ -107,16 +120,16 @@ export class MeService {
       dossierId = existing.id;
     } else {
       const advisorId = await this.repo.leastBusyAdvisor();
-      const created = await this.repo.createDossier({ ...data, clientId: userId, taxYear: currentTaxYear(), advisorId });
+      const created = await this.repo.createDossier({ ...data, clientId: userId, taxYear: year, advisorId });
       dossierId = created.id;
       await this.repo.log(userId, dossierId, "dossier.create");
     }
-    return { checklistCount: await this.syncChecklist(userId) };
+    return { checklistCount: await this.syncChecklist(userId, year) };
   }
 
   /** Step 2: the client, civil status, spouse and children. */
-  async saveHouseholdStep(userId: string, input: HouseholdStep) {
-    const dossier = await this.requireDossier(userId);
+  async saveHouseholdStep(userId: string, year: number, input: HouseholdStep) {
+    const dossier = await this.requireDossier(userId, year);
     this.assertEditable(dossier.status);
     const persons = await this.repo.listPersons(userId);
 
@@ -162,12 +175,12 @@ export class MeService {
     }
     await this.repo.deletePersons(userId, await this.repo.personsToRemove(userId, "child", keep));
 
-    return { checklistCount: await this.syncChecklist(userId) };
+    return { checklistCount: await this.syncChecklist(userId, year) };
   }
 
   /** Step 3: activity, commute, housing and finances (stored on the client). */
-  async saveSituationStep(userId: string, input: SituationStep) {
-    const dossier = await this.requireDossier(userId);
+  async saveSituationStep(userId: string, year: number, input: SituationStep) {
+    const dossier = await this.requireDossier(userId, year);
     this.assertEditable(dossier.status);
     const self = (await this.repo.listPersons(userId)).find((p) => p.relationship === "self");
     if (!self) throw new ConflictError("Fill in your household first");
@@ -187,7 +200,7 @@ export class MeService {
       ...input.finances.map((c) => row("finance", c)),
     ];
     await this.repo.replaceSituations(dossier.id, self.id, ["work", "commute", "housing", "finance"], rows);
-    return { checklistCount: await this.syncChecklist(userId) };
+    return { checklistCount: await this.syncChecklist(userId, year) };
   }
 
   /** Step 4: terms + privacy (required), SMS reminders (optional). */
@@ -221,8 +234,8 @@ export class MeService {
    * removes items that no longer apply, but never removes an item that
    * already has documents or advisor feedback. Returns the number of items.
    */
-  async syncChecklist(userId: string): Promise<number> {
-    const dossier = await this.repo.findDossier(userId, currentTaxYear());
+  async syncChecklist(userId: string, year: number): Promise<number> {
+    const dossier = await this.repo.findDossier(userId, year);
     if (!dossier) return 0;
     const [persons, situations, rules, current] = await Promise.all([
       this.repo.listPersons(userId),
@@ -251,8 +264,8 @@ export class MeService {
     return current.length - stale.length + required.filter((r) => !currentKeys.has(key(r.documentTypeId, r.personId))).length;
   }
 
-  async checklist(userId: string, language: Language) {
-    const dossier = await this.repo.findDossier(userId, currentTaxYear());
+  async checklist(userId: string, year: number, language: Language) {
+    const dossier = await this.repo.findDossier(userId, year);
     if (!dossier) return { items: [] as ChecklistItemView[], counts: { total: 0, todo: 0, received: 0, validated: 0 } };
     const [rows, persons] = await Promise.all([this.repo.listChecklist(dossier.id), this.repo.listPersons(userId)]);
     const byId = new Map(persons.map((p) => [p.id, p]));
@@ -283,8 +296,8 @@ export class MeService {
 
   // ── Submit ─────────────────────────────────────────────────────────────────
 
-  async submit(userId: string) {
-    const dossier = await this.requireDossier(userId);
+  async submit(userId: string, year: number) {
+    const dossier = await this.requireDossier(userId, year);
     if (dossier.status !== "draft") throw new ConflictError("Already sent to your advisor");
     const rows = await this.repo.listChecklist(dossier.id);
     if (rows.length === 0 || rows.some((r) => !RECEIVED.includes(r.status))) {
@@ -297,8 +310,8 @@ export class MeService {
 
   // ── Messages ───────────────────────────────────────────────────────────────
 
-  async messages(userId: string) {
-    const dossier = await this.repo.findDossier(userId, currentTaxYear());
+  async messages(userId: string, year: number) {
+    const dossier = await this.repo.findDossier(userId, year);
     if (!dossier) return [];
     const rows = await this.repo.listMessages(dossier.id);
     await this.repo.markRead(dossier.id, userId);
@@ -312,21 +325,21 @@ export class MeService {
     }));
   }
 
-  async sendMessage(userId: string, body: string) {
-    const dossier = await this.requireDossier(userId);
+  async sendMessage(userId: string, year: number, body: string) {
+    const dossier = await this.requireDossier(userId, year);
     const m = await this.repo.createMessage(dossier.id, userId, body);
     return { id: m.id, body: m.body, createdAt: m.createdAt.toISOString(), mine: true, senderName: null, readAt: null };
   }
 
-  async unreadCount(userId: string) {
-    const dossier = await this.repo.findDossier(userId, currentTaxYear());
+  async unreadCount(userId: string, year: number) {
+    const dossier = await this.repo.findDossier(userId, year);
     return dossier ? this.repo.countUnread(dossier.id, userId) : 0;
   }
 
   // ── Sign & pay ─────────────────────────────────────────────────────────────
 
-  async signAndPay(userId: string) {
-    const dossier = await this.repo.findDossier(userId, currentTaxYear());
+  async signAndPay(userId: string, year: number) {
+    const dossier = await this.repo.findDossier(userId, year);
     if (!dossier) return null;
     const [signatures, payments, plan] = await Promise.all([
       this.repo.listSignatureRequests(dossier.id),

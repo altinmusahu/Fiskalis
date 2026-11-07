@@ -18,8 +18,8 @@ export const en: Dictionary = {
     languageLabel: "Language",
   },
   hero: {
-    badgeYear: "2025",
-    badge: "2025 tax returns now open · FR · DE",
+    badgeYear: "2027",
+    badge: "2027 tax returns now open · FR · DE",
     titleBefore: "Your taxes, done by ",
     titleAccent: "a human",
     titleAfter: ". From your sofa.",
@@ -102,6 +102,26 @@ export const en: Dictionary = {
       { title: "Property", text: "Rent received, maintenance costs, condominium fees" },
     ],
   },
+  noPassword: {
+    label: "Sign-in",
+    title: "No password.",
+    titleAccent: "Just your e-mail.",
+    text: "You file your taxes once a year, so a password is just one more thing to forget. Fiskalis sends a one-time code to your e-mail instead. The same account works in the app and on the web.",
+    steps: [
+      { title: "Enter your e-mail", text: "New or returning, it’s the same step. No sign-up form." },
+      { title: "Type the 6-digit code", text: "It arrives by e-mail within seconds, is valid for 10 minutes and works only once." },
+      { title: "Then just Face ID or your fingerprint", text: "In the iPhone and Android app you stay signed in, and the app opens with Face ID or your fingerprint." },
+    ],
+    whyTitle: "Why no password?",
+    why: [
+      "Nothing to remember from one tax year to the next",
+      "No password that can be guessed, reused or leaked",
+      "After 5 wrong codes, the address is locked for 15 minutes",
+    ],
+    mock: { codeTitle: "Check your e-mail", codeSent: "Code sent to anna@example.ch", unlock: "Unlock with Face ID", unlockHint: "or your fingerprint on Android" },
+    web: "On a computer?",
+    webLink: "Sign in on the web",
+  },
   pillar: {
     badge: "In partnership with COLOS SA",
     title: "Open a pillar 3a. Your tax return is free ",
@@ -112,7 +132,7 @@ export const en: Dictionary = {
     card: {
       label: "Your offer",
       rows: [
-        { label: "2025 tax return", value: "free", positive: false },
+        { label: "2027 tax return", value: "free", positive: false },
         { label: "Years remaining", value: "9", positive: false },
         { label: "COLOS contract", value: "active", positive: true },
       ],
@@ -144,6 +164,7 @@ export const en: Dictionary = {
         q: "Are my documents safe?",
         a: "They’re encrypted in transit and at rest, and only your advisor can access them. Every access is recorded in a tamper-proof log. We comply with the Swiss data protection law (FADP).",
       },
+      { q: "Why is there no password?", a: "You only need Fiskalis a few times a year, and passwords are easy to forget and can leak. Instead, we e-mail you a 6-digit code that is valid for 10 minutes and works only once. In the app you stay signed in and simply open it with Face ID or your fingerprint." },
       { q: "Do I really not have to print anything?", a: "[ANSWER TO BE WRITTEN]" },
       { q: "Which cantons do you cover?", a: "[ANSWER TO BE WRITTEN — cantons covered at launch]" },
       { q: "How does the COLOS “up to 10 years” offer work?", a: "[ANSWER TO BE WRITTEN — offer terms]" },

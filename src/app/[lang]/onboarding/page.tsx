@@ -3,10 +3,11 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { OnboardingWizard, type SpouseWork, type WizardInitial } from "@/components/app/onboarding-wizard";
 import { Skeleton } from "@/components/app/ui";
+import { YearSwitcher } from "@/components/app/year-switcher";
 import { getAppDictionary } from "@/i18n/app";
 import { DEFAULT_LOCALE, hasLocale, localizedPath, type Locale } from "@/i18n/config";
 import { cantonName } from "@/i18n/format";
-import { requireUser } from "@/server/auth/current-user";
+import { getOverview, requireUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/client";
 import { MeRepository, meService } from "@/server/modules/me";
 
@@ -24,18 +25,25 @@ export default async function OnboardingPage({ params }: PageProps<"/[lang]/onbo
 
 async function Onboarding({ locale }: { locale: Locale }) {
   const user = await requireUser(locale);
-  const [t, overview] = await Promise.all([getAppDictionary(locale), meService().overview(user.id)]);
+  const [t, overview] = await Promise.all([getAppDictionary(locale), getOverview(user.id)]);
   if (overview.dossier && overview.dossier.status !== "draft") redirect(localizedPath(locale, "/dossier"));
 
   const repo = new MeRepository(getDb());
-  const [cantons, situations, checklistCount, consents] = await Promise.all([
+  // A new tax year starts from the most recent other dossier (address, civil
+  // status, situations) so the client only corrects what changed.
+  const previous = overview.dossier
+    ? undefined
+    : (await repo.listDossiers(user.id)).find((d) => d.taxYear !== overview.taxYear);
+  const dossier = overview.dossier ?? (previous ? await repo.findDossier(user.id, previous.taxYear) : undefined) ?? null;
+  const [cantons, situations, checklistCount, consents, years] = await Promise.all([
     repo.listCantons(),
-    overview.dossier ? repo.listSituations(overview.dossier.id) : Promise.resolve([]),
-    meService().syncChecklist(user.id),
+    dossier ? repo.listSituations(dossier.id) : Promise.resolve([]),
+    meService().syncChecklist(user.id, overview.taxYear),
     repo.listConsents(user.id),
+    meService().taxYears(user.id, overview.taxYear),
   ]);
 
-  const { dossier, persons, self } = overview;
+  const { persons, self } = overview;
   const spouse = persons.find((p) => p.relationship === "spouse");
   const mine = (category: string) => situations.filter((s) => s.personId === self?.id && s.category === category).map((s) => s.code);
   const housing = mine("housing");
@@ -48,7 +56,7 @@ async function Onboarding({ locale }: { locale: Locale }) {
       .map((c) => ({ code: c.code.trim(), name: cantonName(c, locale) }))
       .sort((a, b) => a.name.localeCompare(b.name, locale)),
     dossier: {
-      clientType: dossier?.clientType ?? null,
+      clientType: overview.dossier ? overview.dossier.clientType : previous ? "returning" : null,
       cantonCode: dossier?.cantonCode ?? "",
       street: dossier?.street ?? "",
       zip: dossier?.zip ?? "",
@@ -81,5 +89,13 @@ async function Onboarding({ locale }: { locale: Locale }) {
     smsReminders: consents.some((c) => c.consentType === "sms_reminders" && !c.withdrawnAt),
   };
 
-  return <OnboardingWizard t={t} locale={locale} initial={initial} />;
+  // Only offer the switcher to clients who already have a dossier to go back to.
+  const yearSwitcher =
+    years.dossiers.some((d) => d.year !== overview.taxYear) ? (
+      <div className="w-56">
+        <YearSwitcher years={years} t={t} locale={locale} tone="light" />
+      </div>
+    ) : null;
+
+  return <OnboardingWizard t={t} locale={locale} initial={initial} yearSwitcher={yearSwitcher} />;
 }

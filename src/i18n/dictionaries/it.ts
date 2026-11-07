@@ -19,8 +19,8 @@ export const it: Dictionary = {
     languageLabel: "Lingua",
   },
   hero: {
-    badgeYear: "2025",
-    badge: "Dichiarazioni 2025 aperte · FR · DE",
+    badgeYear: "2027",
+    badge: "Dichiarazioni 2027 aperte · FR · DE",
     titleBefore: "Le Sue imposte, fatte da ",
     titleAccent: "una persona",
     titleAfter: ". Comodamente dal divano.",
@@ -103,6 +103,26 @@ export const it: Dictionary = {
       { title: "Immobili", text: "Affitti incassati, spese di manutenzione, PPP" },
     ],
   },
+  noPassword: {
+    label: "Accesso",
+    title: "Nessuna password.",
+    titleAccent: "Solo la Sua e-mail.",
+    text: "La dichiarazione si fa una volta all’anno: una password è solo una cosa in più da dimenticare. Fiskalis Le invia invece un codice monouso per e-mail. Lo stesso account funziona nell’app e sul web.",
+    steps: [
+      { title: "Inserisca la Sua e-mail", text: "Nuovo o già cliente, è lo stesso passaggio. Nessun modulo di registrazione." },
+      { title: "Digiti il codice a 6 cifre", text: "Arriva per e-mail in pochi secondi, vale 10 minuti e funziona una sola volta." },
+      { title: "Poi solo Face ID o l’impronta", text: "Nell’app per iPhone e Android resta connesso e la apre con Face ID o la Sua impronta digitale." },
+    ],
+    whyTitle: "Perché nessuna password?",
+    why: [
+      "Niente da ricordare da un anno fiscale all’altro",
+      "Nessuna password da indovinare, riutilizzare o rubare",
+      "Dopo 5 codici errati, l’indirizzo viene bloccato per 15 minuti",
+    ],
+    mock: { codeTitle: "Controlli la Sua e-mail", codeSent: "Codice inviato a anna@example.ch", unlock: "Sblocca con Face ID", unlockHint: "o con l’impronta su Android" },
+    web: "Al computer?",
+    webLink: "Acceda dal web",
+  },
   pillar: {
     badge: "In collaborazione con COLOS SA",
     title: "Apra un 3° pilastro A. La Sua dichiarazione è offerta ",
@@ -113,7 +133,7 @@ export const it: Dictionary = {
     card: {
       label: "La Sua offerta",
       rows: [
-        { label: "Dichiarazione 2025", value: "offerta", positive: false },
+        { label: "Dichiarazione 2027", value: "offerta", positive: false },
         { label: "Anni rimanenti", value: "9", positive: false },
         { label: "Contratto COLOS", value: "attivo", positive: true },
       ],
@@ -145,6 +165,7 @@ export const it: Dictionary = {
         q: "I miei documenti sono al sicuro?",
         a: "Sono cifrati durante l’invio e l’archiviazione, e solo il Suo consulente vi ha accesso. Ogni consultazione è registrata in un registro non modificabile. Rispettiamo la legge svizzera sulla protezione dei dati (nLPD).",
       },
+      { q: "Perché non c’è una password?", a: "Fiskalis Le serve solo qualche volta all’anno, e le password si dimenticano facilmente o possono essere rubate. Le inviamo invece per e-mail un codice a 6 cifre, valido 10 minuti e utilizzabile una sola volta. Nell’app resta connesso e la apre semplicemente con Face ID o la Sua impronta digitale." },
       { q: "Davvero non devo stampare nulla?", a: "[RISPOSTA DA REDIGERE]" },
       { q: "Quali cantoni coprite?", a: "[RISPOSTA DA REDIGERE — cantoni coperti al lancio]" },
       { q: "Come funziona l’offerta COLOS «fino a 10 anni»?", a: "[RISPOSTA DA REDIGERE — condizioni dell’offerta]" },

@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { localizedPath, type Locale } from "@/i18n/config";
-import { meService } from "@/server/modules/me";
+import { currentTaxYear, meService, parseTaxYear, TAX_YEAR_COOKIE } from "@/server/modules/me";
 import { getSessionUser, SESSION_COOKIE, type SessionUser } from "./session";
 
 /**
@@ -20,8 +20,14 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   return getSessionUser(token);
 });
 
-/** Overview (dossier, advisor, onboarding), computed once per request. */
-export const getOverview = cache((userId: string) => meService().overview(userId));
+/** Tax year selected in the switcher (cookie), else the current calendar year. */
+export const getTaxYear = cache(async (): Promise<number> => {
+  await connection();
+  return parseTaxYear((await cookies()).get(TAX_YEAR_COOKIE)?.value) ?? currentTaxYear();
+});
+
+/** Overview of the selected year (dossier, advisor, onboarding), computed once per request. */
+export const getOverview = cache(async (userId: string) => meService().overview(userId, await getTaxYear()));
 
 /** The signed-in user, or a redirect to the sign-in page. */
 export async function requireUser(locale: Locale): Promise<SessionUser> {

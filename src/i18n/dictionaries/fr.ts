@@ -18,8 +18,8 @@ export const fr: Dictionary = {
     languageLabel: "Langue",
   },
   hero: {
-    badgeYear: "2025",
-    badge: "Déclarations 2025 ouvertes · FR · DE",
+    badgeYear: "2027",
+    badge: "Déclarations 2027 ouvertes · FR · DE",
     titleBefore: "Vos impôts, faits par ",
     titleAccent: "un humain",
     titleAfter: ". Depuis votre canapé.",
@@ -102,6 +102,26 @@ export const fr: Dictionary = {
       { title: "Immeubles", text: "Loyers encaissés, frais d’entretien, PPE" },
     ],
   },
+  noPassword: {
+    label: "Connexion",
+    title: "Pas de mot de passe.",
+    titleAccent: "Juste votre e-mail.",
+    text: "Vous faites vos impôts une fois par an : un mot de passe, c’est surtout une chose de plus à oublier. Fiskalis vous envoie plutôt un code à usage unique par e-mail. Le même compte fonctionne dans l’app et sur le web.",
+    steps: [
+      { title: "Saisissez votre e-mail", text: "Nouveau ou déjà client, c’est la même étape. Aucun formulaire d’inscription." },
+      { title: "Tapez le code à 6 chiffres", text: "Il arrive par e-mail en quelques secondes, reste valable 10 minutes et ne sert qu’une fois." },
+      { title: "Ensuite, Face ID ou votre empreinte", text: "Dans l’app iPhone et Android, vous restez connecté et l’app s’ouvre avec Face ID ou votre empreinte digitale." },
+    ],
+    whyTitle: "Pourquoi pas de mot de passe ?",
+    why: [
+      "Rien à retenir d’une année fiscale à l’autre",
+      "Aucun mot de passe à deviner, réutiliser ou voler",
+      "Après 5 codes erronés, l’adresse est bloquée 15 minutes",
+    ],
+    mock: { codeTitle: "Consultez vos e-mails", codeSent: "Code envoyé à anna@example.ch", unlock: "Déverrouiller avec Face ID", unlockHint: "ou votre empreinte sur Android" },
+    web: "Sur ordinateur ?",
+    webLink: "Se connecter sur le web",
+  },
   pillar: {
     badge: "En partenariat avec COLOS SA",
     title: "Ouvrez un 3e pilier A. Votre déclaration est offerte ",
@@ -112,7 +132,7 @@ export const fr: Dictionary = {
     card: {
       label: "Votre offre",
       rows: [
-        { label: "Déclaration 2025", value: "offerte", positive: false },
+        { label: "Déclaration 2027", value: "offerte", positive: false },
         { label: "Années restantes", value: "9", positive: false },
         { label: "Contrat COLOS", value: "actif", positive: true },
       ],
@@ -144,6 +164,7 @@ export const fr: Dictionary = {
         q: "Mes documents sont-ils en sécurité ?",
         a: "Ils sont chiffrés pendant l’envoi et au repos, et seul votre conseiller y a accès. Chaque consultation est enregistrée dans un journal non modifiable. Nous respectons la loi suisse sur la protection des données (nLPD).",
       },
+      { q: "Pourquoi n’y a-t-il pas de mot de passe ?", a: "Vous n’avez besoin de Fiskalis que quelques fois par an, et un mot de passe s’oublie et peut fuiter. Nous vous envoyons plutôt par e-mail un code à 6 chiffres, valable 10 minutes et utilisable une seule fois. Dans l’app, vous restez connecté et l’ouvrez simplement avec Face ID ou votre empreinte digitale." },
       { q: "Je dois vraiment ne rien imprimer ?", a: "[RÉPONSE À RÉDIGER]" },
       { q: "Quels cantons couvrez-vous ?", a: "[RÉPONSE À RÉDIGER — cantons couverts au lancement]" },
       { q: "Comment fonctionne l’offre COLOS « jusqu’à 10 ans » ?", a: "[RÉPONSE À RÉDIGER — conditions de l’offre]" },

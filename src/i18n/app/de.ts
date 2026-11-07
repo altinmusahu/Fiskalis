@@ -152,6 +152,14 @@ export const appDe: AppDictionary = {
       required: "Bitte akzeptieren Sie die AGB und die Datenschutzerklärung.",
     },
   },
+  years: {
+    label: "Steuerjahr",
+    mine: "Ihre Dossiers",
+    startNew: "Neues Steuerjahr eröffnen",
+    option: "Steuerjahr {year}",
+    notStarted: "nicht begonnen",
+    error: "Das Jahr konnte nicht gewechselt werden. Bitte versuchen Sie es erneut.",
+  },
   nav: {
     dossier: "Mein Dossier",
     files: "Dateien",

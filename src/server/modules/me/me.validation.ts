@@ -113,3 +113,7 @@ export const profileSchema = z
   .refine((v) => Object.keys(v).length > 0, "Nothing to update");
 
 export const preferencesSchema = z.object({ smsReminders: z.boolean() });
+
+/** Switch to (or open) a tax year; must be one of the selectable years. */
+export const taxYearSchema = z.object({ year: z.number().int() });
+export type TaxYearInput = z.infer<typeof taxYearSchema>;

@@ -9,6 +9,7 @@ import {
   profileSchema,
   requestCodeSchema,
   situationStepSchema,
+  taxYearSchema,
   verifyCodeSchema,
 } from "@/server/modules/me/me.validation";
 
@@ -36,12 +37,20 @@ const signedIn = [{ sessionCookie: [] }, { bearerAuth: [] }];
 const unauthorized = { "401": err("Not signed in") };
 const lang = { name: "lang", in: "query", required: false, schema: { type: "string", enum: ["en", "fr", "de", "it"] }, description: "Label language (defaults to the user's language)" };
 const id = { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } };
+const yearHeader = {
+  name: "X-Fiskalis-Year",
+  in: "header",
+  required: false,
+  schema: { type: "integer", example: 2027 },
+  description: "Tax year to work on (mobile app). Web uses the `fiskalis_tax_year` cookie set by PUT /api/me/year. Default: the current calendar year.",
+};
 
 const me = (summary: string, extra: Record<string, unknown> = {}) => ({
   tags: ["Me"],
   summary,
   security: signedIn,
   ...extra,
+  parameters: [yearHeader, ...((extra.parameters as unknown[]) ?? [])],
   responses: { "200": okJson(), ...unauthorized, "400": err("Invalid input"), ...((extra.responses as object) ?? {}) },
 });
 
@@ -111,6 +120,14 @@ export const clientPaths = {
   "/api/me/messages": {
     get: me("Conversation with the advisor (marks their messages as read)", { operationId: "me_messages" }),
     post: { ...me("Write to the advisor", { operationId: "me_message_send", requestBody: body(messageSchema) }), responses: { "201": okJson("Sent"), ...unauthorized } },
+  },
+  "/api/me/year": {
+    get: me("Selected tax year, your dossiers by year and the years you can open", { operationId: "me_year" }),
+    put: me("Switch tax year (existing dossier or a new one, created by onboarding step 1)", {
+      operationId: "me_year_set",
+      description: "Allowed: from 2027 up to next calendar year. Web: remembered in the `fiskalis_tax_year` cookie. App: keep the year and send `X-Fiskalis-Year`. Returns `next`: `/dossier` or `/onboarding`.",
+      requestBody: body(taxYearSchema),
+    }),
   },
   "/api/me/profile": { patch: me("Update language and/or the optional mobile number", { operationId: "me_profile", requestBody: body(profileSchema) }) },
   "/api/me/preferences": { put: { ...me("SMS reminders on/off", { operationId: "me_preferences", requestBody: body(preferencesSchema) }), responses: { "204": { description: "Saved" }, ...unauthorized } } },

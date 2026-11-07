@@ -19,8 +19,8 @@ export const de: Dictionary = {
     languageLabel: "Sprache",
   },
   hero: {
-    badgeYear: "2025",
-    badge: "Steuererklärungen 2025 offen · FR · DE",
+    badgeYear: "2027",
+    badge: "Steuererklärungen 2027 offen · FR · DE",
     titleBefore: "Ihre Steuern, erledigt von ",
     titleAccent: "einem Menschen",
     titleAfter: ". Bequem vom Sofa aus.",
@@ -103,6 +103,26 @@ export const de: Dictionary = {
       { title: "Liegenschaften", text: "Mieteinnahmen, Unterhaltskosten, Stockwerkeigentum" },
     ],
   },
+  noPassword: {
+    label: "Anmeldung",
+    title: "Kein Passwort.",
+    titleAccent: "Nur Ihre E-Mail.",
+    text: "Die Steuererklärung machen Sie einmal im Jahr – ein Passwort ist da nur etwas mehr zum Vergessen. Fiskalis schickt Ihnen stattdessen einen Einmalcode per E-Mail. Dasselbe Konto funktioniert in der App und im Web.",
+    steps: [
+      { title: "E-Mail eingeben", text: "Neu oder bereits Kunde – es ist derselbe Schritt. Kein Registrierungsformular." },
+      { title: "6-stelligen Code eintippen", text: "Er kommt in Sekunden per E-Mail, gilt 10 Minuten und funktioniert nur einmal." },
+      { title: "Danach nur noch Face ID oder Fingerabdruck", text: "In der App für iPhone und Android bleiben Sie angemeldet und öffnen sie mit Face ID oder Ihrem Fingerabdruck." },
+    ],
+    whyTitle: "Warum kein Passwort?",
+    why: [
+      "Nichts, das Sie sich von Steuerjahr zu Steuerjahr merken müssen",
+      "Kein Passwort, das erraten, wiederverwendet oder gestohlen werden kann",
+      "Nach 5 falschen Codes wird die Adresse 15 Minuten gesperrt",
+    ],
+    mock: { codeTitle: "Prüfen Sie Ihre E-Mails", codeSent: "Code gesendet an anna@example.ch", unlock: "Mit Face ID entsperren", unlockHint: "oder mit Fingerabdruck auf Android" },
+    web: "Am Computer?",
+    webLink: "Im Web anmelden",
+  },
   pillar: {
     badge: "In Partnerschaft mit COLOS SA",
     title: "Eröffnen Sie eine Säule 3a. Ihre Steuererklärung ist gratis — ",
@@ -113,7 +133,7 @@ export const de: Dictionary = {
     card: {
       label: "Ihr Angebot",
       rows: [
-        { label: "Steuererklärung 2025", value: "gratis", positive: false },
+        { label: "Steuererklärung 2027", value: "gratis", positive: false },
         { label: "Verbleibende Jahre", value: "9", positive: false },
         { label: "COLOS-Vertrag", value: "aktiv", positive: true },
       ],
@@ -145,6 +165,7 @@ export const de: Dictionary = {
         q: "Sind meine Dokumente sicher?",
         a: "Sie werden bei der Übertragung und bei der Speicherung verschlüsselt, und nur Ihr Berater hat Zugriff darauf. Jeder Zugriff wird in einem unveränderbaren Protokoll festgehalten. Wir halten uns an das Schweizer Datenschutzgesetz (nDSG).",
       },
+      { q: "Warum gibt es kein Passwort?", a: "Sie brauchen Fiskalis nur ein paar Mal im Jahr, und Passwörter vergisst man leicht – oder sie gelangen in falsche Hände. Stattdessen senden wir Ihnen einen 6-stelligen Code per E-Mail, der 10 Minuten gilt und nur einmal funktioniert. In der App bleiben Sie angemeldet und öffnen sie einfach mit Face ID oder Ihrem Fingerabdruck." },
       { q: "Muss ich wirklich nichts ausdrucken?", a: "[ANTWORT FOLGT]" },
       { q: "Welche Kantone decken Sie ab?", a: "[ANTWORT FOLGT — Kantone beim Start]" },
       { q: "Wie funktioniert das COLOS-Angebot «bis zu 10 Jahre»?", a: "[ANTWORT FOLGT — Angebotsbedingungen]" },

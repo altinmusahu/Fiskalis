@@ -41,8 +41,8 @@ async function Dossier({ locale }: { locale: Locale }) {
   const [t, checklist, messages, cantons] = await Promise.all([
     getAppDictionary(locale),
     (async () => {
-      await service.syncChecklist(user.id);
-      return service.checklist(user.id, locale);
+      await service.syncChecklist(user.id, overview.taxYear);
+      return service.checklist(user.id, overview.taxYear, locale);
     })(),
     overview.dossier ? repo.listMessages(overview.dossier.id) : Promise.resolve([]),
     repo.listCantons(),

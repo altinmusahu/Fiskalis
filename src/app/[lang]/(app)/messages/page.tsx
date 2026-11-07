@@ -26,8 +26,8 @@ async function Messages({ locale }: { locale: Locale }) {
   const service = meService();
   const [t, messages, checklist] = await Promise.all([
     getAppDictionary(locale),
-    service.messages(user.id),
-    service.checklist(user.id, locale),
+    service.messages(user.id, overview.taxYear),
+    service.checklist(user.id, overview.taxYear, locale),
   ]);
   const advisorName = overview.advisor?.name ?? t.nav.noAdvisor;
   const missing = checklist.items.filter((i) => i.status === "missing" || i.status === "redo");

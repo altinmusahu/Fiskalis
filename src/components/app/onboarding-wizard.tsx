@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { AppDictionary } from "@/i18n/app/en";
 import { localizedPath, type Locale } from "@/i18n/config";
 import { fmt } from "@/i18n/format";
@@ -40,7 +40,18 @@ export type WizardInitial = {
   smsReminders: boolean;
 };
 
-export function OnboardingWizard({ t, locale, initial }: { t: T; locale: Locale; initial: WizardInitial }) {
+export function OnboardingWizard({
+  t,
+  locale,
+  initial,
+  yearSwitcher,
+}: {
+  t: T;
+  locale: Locale;
+  initial: WizardInitial;
+  /** Shown in the header when the client has dossiers for other years. */
+  yearSwitcher?: ReactNode;
+}) {
   const router = useRouter();
   const [step, setStep] = useState(initial.step);
   const [count, setCount] = useState(initial.checklistCount);
@@ -84,9 +95,12 @@ export function OnboardingWizard({ t, locale, initial }: { t: T; locale: Locale;
               );
             })}
           </ol>
-          <Link href={localizedPath(locale, "/dossier")} className="ml-auto text-[0.9rem] font-semibold underline underline-offset-4">
-            {o.saveLater}
-          </Link>
+          <div className="ml-auto flex items-center gap-6">
+            {yearSwitcher}
+            <Link href={localizedPath(locale, "/dossier")} className="text-[0.9rem] font-semibold underline underline-offset-4">
+              {o.saveLater}
+            </Link>
+          </div>
         </div>
       </header>
 

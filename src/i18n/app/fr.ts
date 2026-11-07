@@ -151,6 +151,14 @@ export const appFr: AppDictionary = {
       required: "Merci d’accepter les conditions générales et la déclaration de confidentialité.",
     },
   },
+  years: {
+    label: "Année fiscale",
+    mine: "Vos dossiers",
+    startNew: "Ouvrir une nouvelle année",
+    option: "Année fiscale {year}",
+    notStarted: "pas commencé",
+    error: "Impossible de changer d’année. Veuillez réessayer.",
+  },
   nav: {
     dossier: "Mon dossier",
     files: "Fichiers",

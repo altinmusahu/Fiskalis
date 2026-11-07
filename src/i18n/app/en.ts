@@ -154,6 +154,14 @@ export const appEn = {
       required: "Please accept the terms and the privacy policy.",
     },
   },
+  years: {
+    label: "Tax year",
+    mine: "Your dossiers",
+    startNew: "Start a new tax year",
+    option: "{year} tax year",
+    notStarted: "not started",
+    error: "Couldn’t switch the year. Please try again.",
+  },
   nav: {
     dossier: "My dossier",
     files: "Files",

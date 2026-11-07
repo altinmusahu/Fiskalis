@@ -15,5 +15,5 @@ export const uploadsService = () =>
 
 export { MeRepository, MeService, UploadsService };
 export type { ChecklistItemView, ChecklistStatus } from "./me.service";
-export { currentTaxYear } from "./labels";
+export { currentTaxYear, FIRST_TAX_YEAR, parseTaxYear, selectableTaxYears, TAX_YEAR_COOKIE, TAX_YEAR_HEADER } from "./labels";
 export * from "./me.validation";

@@ -22,7 +22,7 @@ export default async function SignPage({ params }: PageProps<"/[lang]/sign">) {
 
 async function Sign({ locale }: { locale: Locale }) {
   const { user, overview } = await requireOnboardedUser(locale);
-  const [t, data] = await Promise.all([getAppDictionary(locale), meService().signAndPay(user.id)]);
+  const [t, data] = await Promise.all([getAppDictionary(locale), meService().signAndPay(user.id, overview.taxYear)]);
   const s = t.sign;
   const pending = data?.signatures.filter((r) => r.status === "sent") ?? [];
   const document = data?.signatures.find((r) => r.unsignedFileId);

@@ -3,10 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChatIcon, FolderIcon, HomeIcon, PenIcon, UserIcon } from "@/components/app/icons";
 import { NavLink } from "@/components/app/nav-link";
+import { YearSwitcher } from "@/components/app/year-switcher";
 import { Avatar, Logo } from "@/components/home/ui";
 import { getAppDictionary, type AppDictionary } from "@/i18n/app";
 import { DEFAULT_LOCALE, hasLocale, localizedPath, type Locale } from "@/i18n/config";
-import { getCurrentUser, getOverview } from "@/server/auth/current-user";
+import { getCurrentUser, getOverview, getTaxYear } from "@/server/auth/current-user";
 import { meService } from "@/server/modules/me";
 
 export const metadata: Metadata = { title: "Fiskalis", robots: { index: false } };
@@ -29,6 +30,11 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[lan
           <Link href={p("/dossier")} className="[&_span]:text-cream" aria-label="Fiskalis">
             <Logo />
           </Link>
+        </div>
+        <div className="px-3 pb-3 lg:px-4 lg:pb-5">
+          <Suspense fallback={<div className="h-[3.75rem] rounded-xl bg-white/10" />}>
+            <YearSlot t={t} locale={locale} />
+          </Suspense>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible lg:pb-0">
           <NavLink href={p("/dossier")} icon={<HomeIcon />} label={t.nav.dossier} />
@@ -57,10 +63,17 @@ export default async function AppLayout({ children, params }: LayoutProps<"/[lan
   );
 }
 
+async function YearSlot({ t, locale }: { t: AppDictionary; locale: Locale }) {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const years = await meService().taxYears(user.id, await getTaxYear());
+  return <YearSwitcher years={years} t={t} locale={locale} />;
+}
+
 async function UnreadBadge() {
   const user = await getCurrentUser();
   if (!user) return null;
-  const n = await meService().unreadCount(user.id);
+  const n = await meService().unreadCount(user.id, await getTaxYear());
   return n > 0 ? (
     <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange px-1.5 text-[0.75rem] font-bold text-navy">{n}</span>
   ) : null;

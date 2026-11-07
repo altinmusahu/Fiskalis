@@ -152,6 +152,14 @@ export const appIt: AppDictionary = {
       required: "La preghiamo di accettare le condizioni generali e l’informativa sulla protezione dei dati.",
     },
   },
+  years: {
+    label: "Anno fiscale",
+    mine: "I Suoi dossier",
+    startNew: "Apri un nuovo anno fiscale",
+    option: "Anno fiscale {year}",
+    notStarted: "non iniziato",
+    error: "Impossibile cambiare anno. La preghiamo di riprovare.",
+  },
   nav: {
     dossier: "Il mio dossier",
     files: "File",
