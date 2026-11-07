@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import QRCode from "qrcode";
 import { getDb } from "@/server/db/client";
 import { users, type User } from "@/server/db/schema";
-import { TooManyRequestsError, UnauthorizedError, ValidationError } from "@/server/lib/errors";
+import { ConflictError, ServiceUnavailableError, TooManyRequestsError, UnauthorizedError, ValidationError } from "@/server/lib/errors";
 import { audit } from "@/server/modules/admin/audit";
 import { authSecret, consumeCode, requestCode } from "./otp.service";
 import { rateLimit } from "./rate-limit";
@@ -61,7 +61,13 @@ export async function verifyStaffEmailCode(email: string, code: string, ip: stri
   }
   await setPending(user.id);
 
-  if (user.totpEnabledAt && user.totpSecret) return { step: "totp" as const };
+  if (user.totpEnabledAt && user.totpSecret) {
+    // Say so now rather than after they typed the authenticator code.
+    if (!readSecret(user.totpSecret)) throw unreadableSecret();
+    return { step: "totp" as const };
+  }
+
+  assertStableKey();
 
   // First sign-in (or 2FA was reset): new secret, active once confirmed.
   const secret = generateTotpSecret();
@@ -81,7 +87,12 @@ export async function verifyStaffTotp(code: string, ip: string, deviceLabel: str
   const [user] = await getDb().select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user || !isStaffRole(user.role) || !user.totpSecret) throw new UnauthorizedError("Your sign-in expired. Start again.");
 
-  const step = verifyTotp(decryptSecret(user.totpSecret), code.trim(), user.totpLastStep ?? null);
+  const secret = readSecret(user.totpSecret);
+  if (!secret) {
+    await audit({ actorId: user.id, action: "staff.sign_in_failed", detail: "Authenticator secret unreadable (AUTH_SECRET changed?)", ip });
+    throw unreadableSecret();
+  }
+  const step = verifyTotp(secret, code.trim(), user.totpLastStep ?? null);
   if (step === null) {
     await audit({ actorId: user.id, action: "staff.sign_in_failed", detail: "Wrong authenticator code", ip });
     throw new ValidationError("Wrong code.", { reason: "wrong_code" });
@@ -97,6 +108,38 @@ export async function verifyStaffTotp(code: string, ip: string, deviceLabel: str
   await audit({ actorId: user.id, action: enrolling ? "staff.2fa_enabled" : "staff.sign_in", detail: deviceLabel, ip });
   if (enrolling) await audit({ actorId: user.id, action: "staff.sign_in", detail: deviceLabel, ip });
   return session;
+}
+
+/** Decrypts the stored secret, or null when it was encrypted with another AUTH_SECRET. */
+function readSecret(stored: string): string | null {
+  try {
+    return decryptSecret(stored);
+  } catch {
+    return null;
+  }
+}
+
+const unreadableSecret = () =>
+  new ConflictError(
+    "Your two-step sign-in was set up with a different AUTH_SECRET and can't be checked here. Ask an admin to reset it (or run: npm run admin:create -- <your e-mail> --reset-2fa), then sign in again.",
+  );
+
+/**
+ * Development without AUTH_SECRET uses a built-in key. Setting up 2FA that way
+ * against a remote (Railway) database would store a secret production can't
+ * read, so refuse and explain.
+ */
+function assertStableKey() {
+  if (process.env.NODE_ENV === "production" || process.env.AUTH_SECRET) return;
+  let host = "";
+  try {
+    host = new URL(process.env.DATABASE_URL ?? "").hostname;
+  } catch {}
+  if (!["localhost", "127.0.0.1", "::1", ""].includes(host)) {
+    throw new ServiceUnavailableError(
+      "Set AUTH_SECRET in your local .env (the same value as on Railway) before setting up two-step sign-in against this database.",
+    );
+  }
 }
 
 // ── Pending-second-factor cookie: "<userId>.<expires>.<nonce>.<hmac>" ────────

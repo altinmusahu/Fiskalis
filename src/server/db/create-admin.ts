@@ -15,11 +15,14 @@ import { Client } from "pg";
 config({ path: [".env.local", ".env"], quiet: true });
 
 async function main() {
-  const [emailArg, ...nameParts] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const reset2fa = args.includes("--reset-2fa");
+  const [emailArg, ...nameParts] = args.filter((a) => a !== "--reset-2fa");
   const email = emailArg?.trim().toLowerCase();
   const name = nameParts.join(" ").trim() || null;
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     console.error('Usage: npm run admin:create -- <email> "<Full Name>"');
+    console.error("       npm run admin:create -- <email> --reset-2fa   (lost phone / AUTH_SECRET changed)");
     process.exit(1);
   }
   const url = process.env.DATABASE_URL;
@@ -28,6 +31,17 @@ async function main() {
   const db = new Client({ connectionString: url });
   await db.connect();
   try {
+    if (reset2fa) {
+      const res = await db.query(
+        "update users set totp_secret = null, totp_enabled_at = null, totp_last_step = null, updated_at = now() where lower(email) = $1 and role in ('advisor', 'admin') returning id",
+        [email],
+      );
+      if (!res.rowCount) throw new Error(`No advisor or admin with the e-mail ${email}`);
+      await db.query("update user_sessions set revoked_at = now() where user_id = $1 and scope = 'staff' and revoked_at is null", [res.rows[0].id]);
+      await db.query("insert into access_logs (actor_id, action, detail) values (null, 'staff.2fa_reset', $1)", [`${email} (command line)`]);
+      console.log(`[admin] Two-step sign-in reset for ${email}. The next sign-in shows a new QR code.`);
+      return;
+    }
     const existing = await db.query<{ id: string; role: string }>("select id, role from users where lower(email) = $1", [email]);
     let id: string;
     if (existing.rows[0]) {
