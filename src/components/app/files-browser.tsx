@@ -14,7 +14,7 @@ export type FileDoc = {
   id: string;
   label: string;
   personName: string | null;
-  status: "missing" | "sent" | "validated" | "redo";
+  status: "missing" | "sent" | "validated" | "redo" | "not_needed";
   createdAt: string;
   taxYear: number;
   pages: { fileId: string; name: string; mimeType: string; size: number }[];

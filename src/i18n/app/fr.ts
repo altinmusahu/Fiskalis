@@ -11,6 +11,7 @@ export const appFr: AppDictionary = {
     cancel: "Annuler",
     delete: "Supprimer",
     upload: "Envoyer",
+    reupload: "Renvoyer",
     download: "Télécharger",
     view: "Voir",
     loading: "Chargement…",
@@ -22,7 +23,7 @@ export const appFr: AppDictionary = {
     help: "Besoin d’aide ? Appelez-nous : [NUMÉRO FISKALIS]",
     datePlaceholder: "JJ.MM.AAAA",
   },
-  status: { missing: "Manquant", sent: "Envoyé", validated: "Validé", redo: "À refaire" },
+  status: { missing: "Manquant", sent: "Envoyé", validated: "Validé", redo: "À refaire", not_needed: "Pas nécessaire" },
   dossierStatus: { draft: "Brouillon", submitted: "Envoyé", in_progress: "En cours", completed: "Terminé", cancelled: "Annulé" },
   auth: {
     asideTitle: "Le même compte que sur votre téléphone.",

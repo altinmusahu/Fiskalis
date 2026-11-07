@@ -22,6 +22,10 @@ export type ChecklistItemView = {
 
 const RECEIVED: ChecklistStatus[] = ["sent", "validated"];
 
+/** Narrows out items the advisor marked "not needed this year". */
+const isShown = <T extends { status: ChecklistStatus | "not_needed" }>(r: T): r is T & { status: ChecklistStatus } =>
+  r.status !== "not_needed";
+
 /**
  * Business logic for the signed-in client: onboarding, checklist, dossier
  * status, messages and account. Knows nothing about HTTP.
@@ -257,6 +261,7 @@ export class MeService {
       (c) =>
         !requiredKeys.has(key(c.documentTypeId, c.personId)) &&
         c.status === "missing" &&
+        !c.isManual &&
         c.documentCount === 0 &&
         !c.advisorNote,
     );
@@ -271,7 +276,8 @@ export class MeService {
     const byId = new Map(persons.map((p) => [p.id, p]));
     const order: Record<string, number> = { self: 0, spouse: 1, registered_partner: 1, child: 2, other_dependent: 3 };
 
-    const items: ChecklistItemView[] = rows.map((r) => {
+    // Items the advisor marked "not needed this year" are hidden from the client.
+    const items: ChecklistItemView[] = rows.filter(isShown).map((r) => {
       const p = r.personId ? byId.get(r.personId) : undefined;
       return {
         id: r.id,
@@ -300,7 +306,8 @@ export class MeService {
     const dossier = await this.requireDossier(userId, year);
     if (dossier.status !== "draft") throw new ConflictError("Already sent to your advisor");
     const rows = await this.repo.listChecklist(dossier.id);
-    if (rows.length === 0 || rows.some((r) => !RECEIVED.includes(r.status))) {
+    const shown = rows.filter(isShown);
+    if (shown.length === 0 || shown.some((r) => !RECEIVED.includes(r.status))) {
       throw new ConflictError("Some documents are still missing");
     }
     await this.repo.updateDossier(dossier.id, { status: "submitted", submittedAt: new Date() });

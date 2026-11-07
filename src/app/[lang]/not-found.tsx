@@ -7,7 +7,8 @@ import { getDictionary } from "@/i18n/get-dictionary";
 /** 404 page in the visitor's language. */
 export default async function NotFound() {
   const value = await lang();
-  const locale = hasLocale(value) ? value : DEFAULT_LOCALE;
+  // undefined under the admin panel's root layout (no [lang] segment there)
+  const locale = value && hasLocale(value) ? value : DEFAULT_LOCALE;
   const t = (await getDictionary(locale)).notFound;
 
   return (

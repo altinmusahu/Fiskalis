@@ -110,11 +110,43 @@ All pages exist in the four languages (`/fr/dossier`, …). Texts: [src/i18n/app
 - Sign-in rules (brief §5, applied to e-mail): code valid 10 min, single use, stored as an HMAC hash; 5 wrong codes lock the address for 15 min; resend after 30 s; max 5 codes/hour per address and 20/hour per IP. The response never reveals whether an address has an account. The e-mail ([src/server/auth/mailer.ts](src/server/auth/mailer.ts)) is sent in the page's language.
 - Sessions: random token, only its SHA-256 hash in `user_sessions`. Web = httpOnly `fiskalis_session` cookie (30 days); mobile app = `Authorization: Bearer` (send `X-Fiskalis-Client: app` to `/api/auth/verify`).
 - Server code: [src/server/auth/](src/server/auth/) (codes, sessions, e-mail) and [src/server/modules/me/](src/server/modules/me/) (onboarding, checklist engine, uploads, messages, account). Every query there is scoped to the signed-in user.
-- The old resource and file endpoints (`/api/users`, `/api/files`, …) are now **admin only**.
+- The old resource and file endpoints (`/api/users`, `/api/files`, …) are **admin only**, and only on the admin host with a staff session (see below).
 
-**Not connected yet** (see the brief's "À décider"): the **e-signature** and **payment** providers, merging pages into one PDF and virus scanning (`scan_status` stays `pending`), the **advisor-side** screens (advisors' replies, "Redo" and "Validated" are data the web app already displays), and account deletion (currently via the advisor).
+**Not connected yet** (see the brief's "À décider"): the **e-signature** and **payment** providers, merging pages into one PDF and virus scanning (`scan_status` stays `pending`), and account deletion by the client (an admin can delete accounts in the admin panel).
 
 > **E-mail sending:** without `RESEND_API_KEY`, development prints the code in the server console and production answers 503. `RESEND_FROM` defaults to Resend's test sender `onboarding@resend.dev`, which only delivers to the e-mail of your Resend account — verify your domain in Resend and set `RESEND_FROM` before going live.
+
+## Admin panel (staff)
+
+Advisors and admins work on a **separate host name**, e.g. `https://adminpanel.fiskalis.ch` (env `ADMIN_HOST`). The public site answers 404 for `/admin` and `/api/admin`; the admin host only serves the panel and its API (client pages and `/api/me`, `/api/auth` answer 404 there). Pages live in [src/app/admin/](src/app/admin/) — the proxy maps `/x` on the admin host to `app/admin/x`.
+
+| URL (on the admin host) | Page | Who |
+| --- | --- | --- |
+| `/login` | Staff sign-in | — |
+| `/` | Dashboard: dossiers by status, documents to review, unread messages, signatures, advisor workload (+ assign unassigned) | advisors, admins |
+| `/dossiers`, `/dossiers/{id}` | Dossier list (filters, CSV export) and the dossier: checklist review (validate / ask to redo / not needed this year / request a document), document viewer, tax return upload for signature, messages, household, signatures, payments, activity log | advisors (own dossiers only), admins |
+| `/dossiers/new` | Open a dossier for an existing client | admins |
+| `/clients` | Clients, advisors, admins: role, consents, sessions, export data, delete account, reset 2FA, add an advisor | admins |
+| `/rules` | Document types and the rules that put them on checklists; test on a dossier; apply to open dossiers | admins |
+| `/pricing` | Price plans and payments | admins |
+| `/audit` | Access log (filters, export) and sign-in security | admins |
+
+**Security**
+- **Two factors for every staff sign-in:** an e-mailed code, then a code from an authenticator app (TOTP, set up with a QR code on the first sign-in; secret stored AES-256-GCM-encrypted with a key derived from `AUTH_SECRET`; codes can't be replayed). Codes are only e-mailed to existing advisor/admin accounts, and the answer is the same for any address. Lost phone → an admin uses *Reset 2FA*.
+- **Separate staff sessions** (`user_sessions.scope = staff`): own cookie `__Host-fiskalis_staff` (httpOnly, Secure, SameSite=Strict, host-only), 12 h at most, signed out after 30 min of inactivity. Client tokens don't work in the panel and staff tokens don't work in the client app; staff tokens are never accepted as `Bearer`. Changing someone's role or resetting their 2FA signs them out.
+- **CSRF:** every state-changing admin request must come from the admin origin (`Origin` header, HTTPS in production) on top of SameSite=Strict.
+- **Least privilege:** advisors only reach dossiers assigned to them — enforced in every query of [admin.repository.ts](src/server/modules/admin/admin.repository.ts), including file links. Admin-only pages and API routes check the role on the server.
+- **Files:** never public. Each view/download goes through `/api/admin/files/{id}`, which checks access, refuses quarantined files (`scan_status` infected/failed) and redirects to a 60-second signed link.
+- **Audit:** every view, download and change is written to `access_logs` (who, what, dossier, IP). A database trigger makes the table append-only (no UPDATE / DELETE / TRUNCATE).
+- **Headers on the admin host:** no framing, `noindex`, `no-referrer`, `no-store`, HSTS in production. Optional `ADMIN_IP_ALLOWLIST` (comma-separated) restricts the panel to office IPs.
+
+**First admin** (staff can't sign up by themselves):
+
+```bash
+npm run admin:create -- nora@fiskalis.ch "Nora Keller"
+```
+
+Then open the admin host, sign in with that e-mail, scan the QR code with an authenticator app. Add the other advisors and admins from *Clients & staff*. Locally the panel is at http://adminpanel.localhost:3000 (Chrome/Edge/Firefox resolve `*.localhost` automatically).
 
 ## Local development
 
@@ -134,6 +166,7 @@ npm run dev                   # http://localhost:3000
 | `npm run db:migrate` | Apply pending migrations |
 | `npm run db:push` | Push schema directly without a migration (local prototyping only) |
 | `npm run db:studio` | Drizzle Studio DB browser |
+| `npm run admin:create -- <email> "<name>"` | Create (or promote) an admin account |
 
 ## Deploying to Railway
 
@@ -153,10 +186,13 @@ npm run dev                   # http://localhost:3000
    RESEND_API_KEY=<from resend.com>
    RESEND_FROM=Fiskalis <login@fiskalis.ch>   # domain must be verified in Resend
    SITE_URL=https://fiskalis.ch
+   ADMIN_HOST=adminpanel.fiskalis.ch          # without it the admin panel is off in production
+   # ADMIN_IP_ALLOWLIST=203.0.113.10,203.0.113.11   # optional
    ```
 
    The bucket's *Credentials* tab lists the exact variable names it exposes. Use `DATABASE_URL` (private network), not `DATABASE_PUBLIC_URL`.
 5. Generate a public domain for the app service under *Settings → Networking*.
+6. **Admin panel domain:** on the same service, *Settings → Networking → + Custom Domain* → `adminpanel.fiskalis.ch`. Railway shows a CNAME record: add it at your DNS provider (`adminpanel` → the target Railway gives you). Railway issues the HTTPS certificate automatically. Then create the first admin (`npm run admin:create`, e.g. from the service's shell, or locally against `DATABASE_PUBLIC_URL`).
 
 ## Data model
 

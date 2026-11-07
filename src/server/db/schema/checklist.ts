@@ -1,4 +1,4 @@
-import { index, jsonb, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns } from "./_columns";
 import { cantons } from "./cantons";
 import type { SituationCategory } from "./dossiers";
@@ -88,6 +88,8 @@ export const checklistItems = pgTable(
     personId: uuid().references(() => persons.id, { onDelete: "cascade" }),
     status: checklistItemStatus().notNull().default("missing"),
     advisorNote: text(),
+    /** Added by hand by an advisor ("Request a document"): the rules never remove it. */
+    isManual: boolean().notNull().default(false),
   },
   (t) => [
     // NULLS NOT DISTINCT: only one dossier-level item (person_id null) per type.

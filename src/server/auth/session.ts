@@ -14,18 +14,31 @@ import { ForbiddenError, UnauthorizedError } from "@/server/lib/errors";
 export const SESSION_COOKIE = "fiskalis_session";
 const SESSION_DAYS = 30;
 
+/**
+ * Admin panel sessions: their own cookie (host-only, SameSite=Strict; the
+ * __Host- prefix in production forces Secure + Path=/ + no Domain), at most
+ * 12 hours, and signed out after 30 minutes without activity.
+ */
+export const STAFF_COOKIE = process.env.NODE_ENV === "production" ? "__Host-fiskalis_staff" : "fiskalis_staff";
+export const STAFF_SESSION_HOURS = 12;
+export const STAFF_IDLE_MINUTES = 30;
+
+export type SessionScope = (typeof userSessions.$inferSelect)["scope"];
+
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export type SessionUser = Pick<User, "id" | "phone" | "email" | "name" | "role" | "language"> & {
   sessionId: string;
 };
 
-export async function createSession(userId: string, deviceLabel: string | null) {
+export async function createSession(userId: string, deviceLabel: string | null, scope: SessionScope = "client") {
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 3600 * 1000);
+  const lifetimeMs = scope === "staff" ? STAFF_SESSION_HOURS * 3600_000 : SESSION_DAYS * 24 * 3600_000;
+  const expiresAt = new Date(Date.now() + lifetimeMs);
   await getDb().insert(userSessions).values({
     userId,
     refreshTokenHash: hashToken(token),
+    scope,
     deviceLabel,
     lastUsedAt: new Date(),
     expiresAt,
@@ -33,8 +46,8 @@ export async function createSession(userId: string, deviceLabel: string | null) 
   return { token, expiresAt };
 }
 
-/** Resolves a token to its user, or null if missing, expired or revoked. */
-export async function getSessionUser(token: string | undefined | null): Promise<SessionUser | null> {
+/** Resolves a token to its user, or null if missing, expired, revoked or issued for the other scope. */
+export async function getSessionUser(token: string | undefined | null, scope: SessionScope = "client"): Promise<SessionUser | null> {
   if (!token) return null;
   const db = getDb();
   const [row] = await db
@@ -53,6 +66,7 @@ export async function getSessionUser(token: string | undefined | null): Promise<
     .where(
       and(
         eq(userSessions.refreshTokenHash, hashToken(token)),
+        eq(userSessions.scope, scope),
         isNull(userSessions.revokedAt),
         gt(userSessions.expiresAt, new Date()),
       ),
@@ -60,8 +74,18 @@ export async function getSessionUser(token: string | undefined | null): Promise<
     .limit(1);
   if (!row) return null;
 
-  // Keep "last active" roughly current without a write on every request.
-  if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 3600_000) {
+  if (scope === "staff") {
+    // Idle timeout: an unattended admin screen signs itself out.
+    const idleMs = Date.now() - (row.lastUsedAt?.getTime() ?? 0);
+    if (idleMs > STAFF_IDLE_MINUTES * 60_000) {
+      await db.update(userSessions).set({ revokedAt: new Date() }).where(eq(userSessions.id, row.sessionId));
+      return null;
+    }
+  }
+  // Keep "last active" roughly current without a write on every request
+  // (every minute for staff, for the idle timeout; every hour for clients).
+  const refreshMs = scope === "staff" ? 60_000 : 3600_000;
+  if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > refreshMs) {
     await db.update(userSessions).set({ lastUsedAt: new Date() }).where(eq(userSessions.id, row.sessionId));
   }
   const { lastUsedAt, ...user } = row;
@@ -110,6 +134,34 @@ export async function setSessionCookie(token: string, expiresAt: Date) {
 
 export async function clearSessionCookie() {
   (await cookies()).delete(SESSION_COOKIE);
+}
+
+export async function setStaffCookie(token: string, expiresAt: Date) {
+  (await cookies()).set(STAFF_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
+export async function clearStaffCookie() {
+  (await cookies()).set(STAFF_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
+}
+
+/** Revokes every session of a user, optionally only one scope (role change, 2FA reset). */
+export async function revokeAllSessions(userId: string, scope?: SessionScope) {
+  await getDb()
+    .update(userSessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(userSessions.userId, userId), isNull(userSessions.revokedAt), scope ? eq(userSessions.scope, scope) : undefined));
 }
 
 /** Short device description from the User-Agent, for the Account page. */

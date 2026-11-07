@@ -2,7 +2,7 @@ import { AppError, ConflictError, ValidationError } from "./errors";
 
 type PgError = { code: string; constraint?: string; detail?: string; column?: string };
 
-function findPgError(err: unknown): PgError | undefined {
+export function findPgError(err: unknown): PgError | undefined {
   // Drizzle wraps driver errors (DrizzleQueryError) and keeps the pg error in `cause`.
   for (let e = err, depth = 0; e && depth < 5; e = (e as { cause?: unknown }).cause, depth++) {
     const code = (e as { code?: unknown }).code;

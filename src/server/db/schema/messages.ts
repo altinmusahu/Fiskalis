@@ -24,7 +24,8 @@ export const messages = pgTable(
 
 /**
  * Who accessed which dossier (nLPD). Rows are kept when the user or dossier
- * is deleted (FKs set null).
+ * is deleted (FKs set null). Append-only: a database trigger rejects every
+ * UPDATE and DELETE except those FK set-nulls (migration 0008).
  */
 export const accessLogs = pgTable(
   "access_logs",
@@ -33,8 +34,13 @@ export const accessLogs = pgTable(
     actorId: uuid().references(() => users.id, { onDelete: "set null" }),
     dossierId: uuid().references(() => dossiers.id, { onDelete: "set null" }),
     action: text().notNull(),
+    /** Human-readable detail, e.g. the document name or "Unassigned → Luca Rossi". */
+    detail: text(),
+    /** IP address of the request (staff actions and sign-ins). */
+    ip: text(),
   },
   (t) => [
+    index("access_logs_created_at_idx").on(t.createdAt),
     index("access_logs_actor_id_idx").on(t.actorId),
     index("access_logs_dossier_id_idx").on(t.dossierId),
   ],

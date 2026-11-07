@@ -198,6 +198,7 @@ function ItemRow({
   const inputRef = useRef<HTMLInputElement>(null);
   const redo = item.status === "redo";
   const done = RECEIVED.includes(item.status);
+  const uploaded = item.documentCount > 0;
   const sub = item.advisorNote
     ? fmt(t.dossier.redoNote, { note: item.advisorNote })
     : item.documentCount > 0
@@ -217,8 +218,15 @@ function ItemRow({
       <Badge status={item.status}>{t.status[item.status]}</Badge>
       {editable && item.status !== "validated" && (
         <>
-          <Button type="button" className="min-h-10 px-4 text-[0.9rem]" disabled={busy} onClick={() => inputRef.current?.click()}>
-            {busy ? t.dossier.uploading : t.common.upload}
+          {/* Once something was sent, the button offers to send it again (e.g. a better photo). */}
+          <Button
+            type="button"
+            variant={uploaded ? "secondary" : "primary"}
+            className="min-h-2 px-2I  text-[0.9rem]"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+          >
+            {busy ? t.dossier.uploading : uploaded ? t.common.reupload : t.common.upload}
           </Button>
           <input
             ref={inputRef}
@@ -226,7 +234,7 @@ function ItemRow({
             multiple
             accept={ACCEPT}
             className="sr-only"
-            aria-label={`${t.common.upload}: ${item.label}`}
+            aria-label={`${uploaded ? t.common.reupload : t.common.upload}: ${item.label}`}
             onChange={(e) => {
               const files = Array.from(e.target.files ?? []);
               e.target.value = "";

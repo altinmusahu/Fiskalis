@@ -15,7 +15,8 @@ const LOCK_MS = 15 * 60_000;
 const RESEND_AFTER_MS = 30_000;
 const MAX_CODES_PER_HOUR = 5;
 
-function secret(): string {
+/** AUTH_SECRET (dev fallback outside production). Also keys staff 2FA secrets and sign-in tokens. */
+export function authSecret(): string {
   const s = env().AUTH_SECRET;
   if (s) return s;
   if (process.env.NODE_ENV === "production") throw new ServiceUnavailableError("AUTH_SECRET is not set");
@@ -23,7 +24,7 @@ function secret(): string {
 }
 
 const hashCode = (email: string, code: string) =>
-  createHmac("sha256", secret()).update(`${email}:${code}`).digest("hex");
+  createHmac("sha256", authSecret()).update(`${email}:${code}`).digest("hex");
 
 function sameHash(a: string, b: string) {
   const x = Buffer.from(a, "hex");
@@ -83,8 +84,8 @@ export async function requestCode(email: string, language: Language) {
   return { resendAfterSeconds: RESEND_AFTER_MS / 1000, expiresInSeconds: CODE_TTL_MS / 1000 };
 }
 
-/** Checks a code; on success signs the user in, creating the account on first login. */
-export async function verifyCode(email: string, code: string, language: Language, deviceLabel: string | null) {
+/** Checks a code and marks it used. Throws on a wrong, expired or locked code. */
+export async function consumeCode(email: string, code: string) {
   const db = getDb();
   const [otp] = await db
     .select()
@@ -119,6 +120,12 @@ export async function verifyCode(email: string, code: string, language: Language
   }
 
   await db.update(otpCodes).set({ usedAt: new Date() }).where(eq(otpCodes.id, otp.id));
+}
+
+/** Checks a code; on success signs the user in, creating the account on first login. */
+export async function verifyCode(email: string, code: string, language: Language, deviceLabel: string | null) {
+  const db = getDb();
+  await consumeCode(email, code);
 
   // Same lookup as the lower(email) unique index.
   let [user] = await db.select().from(users).where(eq(sql`lower(${users.email})`, email)).limit(1);

@@ -14,6 +14,7 @@ export const appEn = {
     cancel: "Cancel",
     delete: "Delete",
     upload: "Upload",
+    reupload: "Re-upload",
     download: "Download",
     view: "View",
     loading: "Loading…",
@@ -25,7 +26,7 @@ export const appEn = {
     help: "Need help? Call us: [FISKALIS NUMBER]",
     datePlaceholder: "DD.MM.YYYY",
   },
-  status: { missing: "Missing", sent: "Sent", validated: "Validated", redo: "Redo" },
+  status: { missing: "Missing", sent: "Sent", validated: "Validated", redo: "Redo", not_needed: "Not needed" },
   dossierStatus: { draft: "Draft", submitted: "Submitted", in_progress: "In progress", completed: "Completed", cancelled: "Cancelled" },
   auth: {
     asideTitle: "Same account as on your phone.",

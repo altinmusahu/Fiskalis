@@ -37,6 +37,12 @@ const envSchema = z.object({
   /** Sender, e.g. "Fiskalis <login@fiskalis.ch>" — the domain must be verified in Resend. */
   RESEND_FROM: z.string().min(3).default("Fiskalis <onboarding@resend.dev>"),
   RESEND_API_URL: z.url().default("https://api.resend.com"),
+
+  // Admin panel. It only answers on this host name (e.g. adminpanel.fiskalis.ch);
+  // unset in production = the admin panel is switched off. Read by src/lib/admin-host.ts.
+  ADMIN_HOST: z.string().optional(),
+  /** Optional: comma-separated IP addresses allowed to open the admin panel. */
+  ADMIN_IP_ALLOWLIST: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

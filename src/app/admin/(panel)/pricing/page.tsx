@@ -1,0 +1,91 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { ActionButton } from "@/components/admin/actions";
+import { chf, date } from "@/components/admin/format";
+import { NewPricePlanForm, PricePlanRow } from "@/components/admin/forms";
+import { Empty, PageTitle, Pill, Tabs, td, th } from "@/components/admin/ui";
+import { getAdminViewer } from "@/server/auth/current-staff";
+import { adminService } from "@/server/modules/admin";
+
+export const metadata: Metadata = { title: "Pricing & payments" };
+
+type Search = Record<string, string | string[] | undefined>;
+
+export default function PricingPage({ searchParams }: { searchParams: Promise<Search> }) {
+  return (
+    <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-navy/[0.04]" />}>
+      <Pricing searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Pricing({ searchParams }: { searchParams: Promise<Search> }) {
+  const viewer = await getAdminViewer();
+  const tab = (await searchParams).tab === "payments" ? "payments" : "plans";
+  const data = await adminService().pricing(viewer);
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      <PageTitle actions={<Tabs active={tab} items={[{ key: "plans", label: "Price plans", href: "/pricing" }, { key: "payments", label: "Payments", href: "/pricing?tab=payments" }]} />}>
+        Pricing &amp; payments
+      </PageTitle>
+
+      {tab === "plans" ? (
+        <>
+          <section className="overflow-x-auto rounded-2xl bg-white p-2 shadow-sm">
+            {data.plans.length === 0 ? (
+              <div className="p-4"><Empty>No price plans yet. Prices are still to be decided: add them here when they are.</Empty></div>
+            ) : (
+              <table className="w-full min-w-[52rem] text-[0.9rem]">
+                <thead>
+                  <tr className="border-b border-navy/10">
+                    {["Code", "Name · French", "Name · English", "Price (CHF)", "Dossiers", "Active", ""].map((h) => <th key={h} className={th}>{h}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.plans.map((p) => <PricePlanRow key={p.plan.id} plan={p.plan} dossiers={p.dossiers} />)}
+                </tbody>
+              </table>
+            )}
+          </section>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <NewPricePlanForm />
+            <p className="text-[0.85rem] text-ink-muted">A plan&apos;s price is a default: each dossier keeps its own agreed price. Inactive plans stay on existing dossiers.</p>
+          </div>
+        </>
+      ) : (
+        <section className="overflow-x-auto rounded-2xl bg-white p-2 shadow-sm">
+          {data.payments.length === 0 ? (
+            <div className="p-4"><Empty>No payments yet.</Empty></div>
+          ) : (
+            <table className="w-full min-w-[52rem] text-[0.9rem]">
+              <thead>
+                <tr className="border-b border-navy/10">
+                  {["Date", "Client", "Amount", "Method", "Status", "Reference", ""].map((h) => <th key={h} className={th}>{h}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {data.payments.map(({ payment: p, dossierId, taxYear, clientName }) => (
+                  <tr key={p.id} className="border-b border-navy/5 last:border-0">
+                    <td className={td}>{date(p.paidAt ?? p.createdAt)}</td>
+                    <td className={td}><Link href={`/dossiers/${dossierId}?tab=payments`} className="font-semibold hover:underline">{clientName} {taxYear}</Link></td>
+                    <td className={`${td} font-semibold`}>{chf(p.amountChf)}</td>
+                    <td className={td}>{p.method.toUpperCase()}</td>
+                    <td className={td}><Pill status={p.status} /></td>
+                    <td className={td}>{p.providerReference ?? "—"}</td>
+                    <td className={td}>
+                      {p.status === "paid" && (
+                        <ActionButton path={`/api/admin/payments/${p.id}/refund`} label="Mark refunded" variant="danger" confirm={`Mark ${chf(p.amountChf)} as refunded? Do the actual refund with the payment provider.`} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

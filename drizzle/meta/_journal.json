@@ -57,6 +57,13 @@
       "when": 1793999562811,
       "tag": "0007_drop_otp_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794081544352,
+      "tag": "0008_admin_panel",
+      "breakpoints": true
     }
   ]
 }

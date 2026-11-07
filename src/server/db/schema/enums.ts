@@ -2,6 +2,8 @@ import { pgEnum } from "drizzle-orm/pg-core";
 
 // ── Accounts & auth ─────────────────────────────────────────────────────────
 export const userRole = pgEnum("user_role", ["client", "advisor", "admin"]);
+/** Client sessions (website / app) and staff sessions (admin panel) never mix. */
+export const sessionScope = pgEnum("session_scope", ["client", "staff"]);
 export const otpChannel = pgEnum("otp_channel", ["sms", "voice", "email"]);
 
 // ── Household ───────────────────────────────────────────────────────────────
@@ -51,6 +53,8 @@ export const checklistItemStatus = pgEnum("checklist_item_status", [
   "sent",
   "validated",
   "redo",
+  /** Set by the advisor: the document isn't needed for this tax year. */
+  "not_needed",
 ]);
 export const scanStatus = pgEnum("scan_status", ["pending", "clean", "infected", "failed"]);
 

@@ -12,6 +12,7 @@ export const appIt: AppDictionary = {
     cancel: "Annulla",
     delete: "Elimina",
     upload: "Carica",
+    reupload: "Ricarica",
     download: "Scarica",
     view: "Visualizza",
     loading: "Caricamento…",
@@ -23,7 +24,7 @@ export const appIt: AppDictionary = {
     help: "Ha bisogno di aiuto? Ci chiami: [NUMERO FISKALIS]",
     datePlaceholder: "GG.MM.AAAA",
   },
-  status: { missing: "Mancante", sent: "Inviato", validated: "Convalidato", redo: "Da rifare" },
+  status: { missing: "Mancante", sent: "Inviato", validated: "Convalidato", redo: "Da rifare", not_needed: "Non necessario" },
   dossierStatus: { draft: "Bozza", submitted: "Inviato", in_progress: "In corso", completed: "Concluso", cancelled: "Annullato" },
   auth: {
     asideTitle: "Lo stesso account del Suo telefono.",

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, tstz } from "./_columns";
-import { otpChannel } from "./enums";
+import { otpChannel, sessionScope } from "./enums";
 import { users } from "./users";
 
 /**
@@ -36,6 +36,8 @@ export const userSessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     refreshTokenHash: text().notNull(),
+    /** "client" (website / app) or "staff" (admin panel). A token only works where it was issued. */
+    scope: sessionScope().notNull().default("client"),
     /** Human-readable device, e.g. "Chrome · Windows" or "iPhone · Fiskalis app". */
     deviceLabel: text(),
     lastUsedAt: tstz(),

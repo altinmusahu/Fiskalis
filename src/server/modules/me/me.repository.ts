@@ -164,6 +164,7 @@ export class MeRepository {
         id: checklistItems.id,
         status: checklistItems.status,
         advisorNote: checklistItems.advisorNote,
+        isManual: checklistItems.isManual,
         personId: checklistItems.personId,
         documentTypeId: checklistItems.documentTypeId,
         code: documentTypes.code,

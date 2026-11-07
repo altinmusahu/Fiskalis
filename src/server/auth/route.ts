@@ -3,7 +3,8 @@ import type { NextRequest } from "next/server";
 import { LANGUAGES, type Language } from "@/server/db/schema";
 import { currentTaxYear, parseTaxYear, TAX_YEAR_COOKIE, TAX_YEAR_HEADER } from "@/server/modules/me/labels";
 import { route } from "@/server/lib/http";
-import { authenticate, requireRole, type SessionUser } from "./session";
+import { authenticate, type SessionUser } from "./session";
+import { authenticateStaff } from "./staff-route";
 
 type Handler<Ctx> = (req: NextRequest, ctx: Ctx, user: SessionUser) => Promise<Response>;
 
@@ -12,11 +13,16 @@ export function authedRoute<Ctx = unknown>(handler: Handler<Ctx>) {
   return route<Ctx>(async (req, ctx) => handler(req, ctx, await authenticate(req)));
 }
 
-/** Route handler for staff only (admin, and optionally advisors). */
+/**
+ * Raw CRUD endpoints (/api/users, /api/files, …): admins only, and only on the
+ * admin host with a staff session (2FA) — never with a client session.
+ */
 export function staffRoute<Ctx = unknown>(handler: (req: NextRequest, ctx: Ctx) => Promise<Response>) {
   return route<Ctx>(async (req, ctx) => {
-    await requireRole(req, "admin");
-    return handler(req, ctx);
+    await authenticateStaff(req, { admin: true });
+    const res = await handler(req, ctx);
+    res.headers.set("Cache-Control", "no-store");
+    return res;
   });
 }
 

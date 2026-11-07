@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, check, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { baseColumns, E164_REGEX, tstz } from "./_columns";
 import { userRole } from "./enums";
 
@@ -24,6 +24,14 @@ export const users = pgTable(
     language: text().$type<Language>().notNull().default("fr"),
     emailVerifiedAt: tstz(),
     lastLoginAt: tstz(),
+    /**
+     * Staff only: authenticator-app (TOTP) secret, encrypted with AUTH_SECRET.
+     * Set during enrolment; the second factor is active once `totpEnabledAt` is set.
+     */
+    totpSecret: text(),
+    totpEnabledAt: tstz(),
+    /** Last accepted 30-second time step, so a code can't be replayed. */
+    totpLastStep: bigint({ mode: "number" }),
   },
   (t) => [
     uniqueIndex("users_phone_uq").on(t.phone),

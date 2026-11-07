@@ -43,7 +43,11 @@ export function Chat({
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [messages.length]);
+  // Block body on purpose: newer browsers return a Promise from scrollIntoView(),
+  // and an effect may only return a clean-up function.
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length]);
 
   async function send() {
     const body = text.trim();
