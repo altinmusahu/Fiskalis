@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Footer } from "@/components/home/footer";
+import { Pillar } from "@/components/home/pillar";
 import { Header } from "@/components/home/header";
 import { StoreBadges } from "@/components/home/store-badges";
 import { Accent, CheckIcon, Zigzag } from "@/components/home/ui";
@@ -172,6 +173,8 @@ export default async function HowItWorksPage({ params }: PageProps<"/[lang]/how-
             </div>
           </div>
         </section>
+
+        <Pillar t={home.pillar} locale={locale} />
 
         {/* Call to action */}
         <section className="mx-auto max-w-4xl px-4 py-20 text-center sm:px-6 lg:py-28">

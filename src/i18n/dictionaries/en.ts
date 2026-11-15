@@ -1,3 +1,4 @@
+import { publicPages } from "../public-pages";
 import type { Dictionary } from "../types";
 
 export const en: Dictionary = {
@@ -10,8 +11,8 @@ export const en: Dictionary = {
     links: [
       { label: "How it works", section: "howItWorks" },
       { label: "Pricing", section: "pricing" },
-      { label: "Pillar 3a", section: "pillar" },
       { label: "Referrals", section: "referral" },
+      { label: "FAQ", section: "faq" },
     ],
     getApp: "Get the app",
     signIn: "Sign in",
@@ -19,7 +20,7 @@ export const en: Dictionary = {
   },
   hero: {
     badgeYear: "2027",
-    badge: "2027 tax returns now open · FR · DE",
+    badge: "tax returns now open · FR · DE",
     titleBefore: "Your taxes, done by ",
     titleAccent: "a human",
     titleAfter: ". From your sofa.",
@@ -142,7 +143,7 @@ export const en: Dictionary = {
   pricing: {
     title: "A clear price,",
     titleAccent: "announced upfront.",
-    subtitle: "Pay online by card or TWINT. Your referral credit is deducted automatically.",
+    subtitle: "Pay online by card or TWINT. Any subscription discount follows the conditions of your offer.",
     plans: [
       { id: "simple", name: "Simple", text: "Employed, a single source of income", featured: false },
       { id: "couple", name: "Couple", text: "Married or partners, with or without children", featured: false },
@@ -152,23 +153,14 @@ export const en: Dictionary = {
     currency: "CHF",
   },
   referral: {
-    title: "CHF 20 per friend.",
-    titleAccent: "For real.",
-    text: "Share your code. When your friend’s tax return is done and paid, CHF 20 lands in your credit — deducted from your next invoice.",
-    codeLabel: "Your code",
+    title: "Refer friends.",
+    titleAccent: "Save on your subscription.",
+    text: "We email you a personal code. When someone signs up with it, we can offer you a lower Fiskalis software subscription price.",
+    codeLabel: "Code",
   },
   faq: {
-    title: "Frequently asked questions",
-    items: [
-      {
-        q: "Are my documents safe?",
-        a: "They’re encrypted in transit and at rest, and only your advisor can access them. Every access is recorded in a tamper-proof log. We comply with the Swiss data protection law (FADP).",
-      },
-      { q: "Why is there no password?", a: "You only need Fiskalis a few times a year, and passwords are easy to forget and can leak. Instead, we e-mail you a 6-digit code that is valid for 10 minutes and works only once. In the app you stay signed in and simply open it with Face ID or your fingerprint." },
-      { q: "Do I really not have to print anything?", a: "[ANSWER TO BE WRITTEN]" },
-      { q: "Which cantons do you cover?", a: "[ANSWER TO BE WRITTEN — cantons covered at launch]" },
-      { q: "How does the COLOS “up to 10 years” offer work?", a: "[ANSWER TO BE WRITTEN — offer terms]" },
-    ],
+    title: publicPages.en.faq.title,
+    items: publicPages.en.faq.sections.map(s => ({ q: s.title, a: s.text })),
   },
   footer: {
     title: "This year, we’ve got it covered.",

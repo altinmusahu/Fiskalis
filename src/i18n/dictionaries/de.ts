@@ -1,3 +1,4 @@
+import { publicPages } from "../public-pages";
 import type { Dictionary } from "../types";
 
 // Swiss Standard German: "ss" instead of "ß", formal "Sie".
@@ -11,8 +12,8 @@ export const de: Dictionary = {
     links: [
       { label: "So funktioniert’s", section: "howItWorks" },
       { label: "Preise", section: "pricing" },
-      { label: "Säule 3a", section: "pillar" },
       { label: "Weiterempfehlen", section: "referral" },
+      { label: "FAQ", section: "faq" },
     ],
     getApp: "App laden",
     signIn: "Anmelden",
@@ -143,7 +144,7 @@ export const de: Dictionary = {
   pricing: {
     title: "Ein klarer Preis,",
     titleAccent: "im Voraus bekannt.",
-    subtitle: "Bezahlen Sie online per Karte oder TWINT. Ihr Empfehlungsguthaben wird automatisch abgezogen.",
+    subtitle: "Bezahlen Sie online per Karte oder TWINT. Rabatte richten sich nach Ihrem Angebot.",
     plans: [
       { id: "simple", name: "Einfach", text: "Angestellt, eine einzige Einkommensquelle", featured: false },
       { id: "couple", name: "Paar", text: "Verheiratet oder eingetragen, mit oder ohne Kinder", featured: false },
@@ -153,23 +154,14 @@ export const de: Dictionary = {
     currency: "CHF",
   },
   referral: {
-    title: "20 CHF pro Freund.",
-    titleAccent: "Wirklich.",
-    text: "Teilen Sie Ihren Code. Sobald die Steuererklärung Ihres Freundes abgeschlossen und bezahlt ist, kommen 20 CHF in Ihr Guthaben — abgezogen von Ihrer nächsten Rechnung.",
-    codeLabel: "Ihr Code",
+    title: "Weiterempfehlen.",
+    titleAccent: "Beim Abonnement sparen.",
+    text: "Wir senden Ihnen einen persönlichen Code per E-Mail. Registriert sich jemand damit, können wir Ihnen einen günstigeren Fiskalis-Software-Abonnementpreis anbieten.",
+    codeLabel: "Code",
   },
   faq: {
-    title: "Häufige Fragen",
-    items: [
-      {
-        q: "Sind meine Dokumente sicher?",
-        a: "Sie werden bei der Übertragung und bei der Speicherung verschlüsselt, und nur Ihr Berater hat Zugriff darauf. Jeder Zugriff wird in einem unveränderbaren Protokoll festgehalten. Wir halten uns an das Schweizer Datenschutzgesetz (nDSG).",
-      },
-      { q: "Warum gibt es kein Passwort?", a: "Sie brauchen Fiskalis nur ein paar Mal im Jahr, und Passwörter vergisst man leicht – oder sie gelangen in falsche Hände. Stattdessen senden wir Ihnen einen 6-stelligen Code per E-Mail, der 10 Minuten gilt und nur einmal funktioniert. In der App bleiben Sie angemeldet und öffnen sie einfach mit Face ID oder Ihrem Fingerabdruck." },
-      { q: "Muss ich wirklich nichts ausdrucken?", a: "[ANTWORT FOLGT]" },
-      { q: "Welche Kantone decken Sie ab?", a: "[ANTWORT FOLGT — Kantone beim Start]" },
-      { q: "Wie funktioniert das COLOS-Angebot «bis zu 10 Jahre»?", a: "[ANTWORT FOLGT — Angebotsbedingungen]" },
-    ],
+    title: publicPages.de.faq.title,
+    items: publicPages.de.faq.sections.map(s => ({ q: s.title, a: s.text })),
   },
   footer: {
     title: "Dieses Jahr kümmern wir uns darum.",

@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { Lora, Poppins } from "next/font/google";
 import { DEFAULT_LOCALE, HTML_LANG, LOCALES, hasLocale } from "@/i18n/config";
@@ -17,7 +18,7 @@ const lora = Lora({
 
 export const metadata: Metadata = {
   // Absolute base for canonical / hreflang URLs. Set SITE_URL in production.
-  metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(siteUrl),
 };
 
 /** Every language is prerendered at build time. */

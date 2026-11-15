@@ -1,7 +1,9 @@
+import Link from "next/link";
+import { localizedPath } from "@/i18n/config";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/types";
 import { LanguageSwitcher } from "./language-switcher";
-import { LINKS, SECTIONS } from "./links";
+import { SECTIONS } from "./links";
 import { StoreBadges } from "./store-badges";
 import { Accent, Zigzag } from "./ui";
 
@@ -35,9 +37,9 @@ export function Footer({
               <ul className="flex flex-wrap gap-x-6 gap-y-2">
                 {t.links.map((l) => (
                   <li key={l.href}>
-                    <a href={LINKS[l.href]} className="underline underline-offset-2 hover:text-yellow">
+                    <Link href={localizedPath(locale, `/${l.href}`)} className="underline underline-offset-2 hover:text-yellow">
                       {l.label}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>

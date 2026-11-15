@@ -17,6 +17,7 @@ export const SECTIONS = {
   pricing: "pricing",
   pillar: "pillar-3a",
   referral: "referral",
+  faq: "faq",
   download: "download",
 } as const;
 export type SectionKey = keyof typeof SECTIONS;

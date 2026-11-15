@@ -1,3 +1,4 @@
+import { publicPages } from "../public-pages";
 import type { Dictionary } from "../types";
 
 export const fr: Dictionary = {
@@ -10,8 +11,8 @@ export const fr: Dictionary = {
     links: [
       { label: "Comment ça marche", section: "howItWorks" },
       { label: "Tarifs", section: "pricing" },
-      { label: "3e pilier", section: "pillar" },
       { label: "Parrainage", section: "referral" },
+      { label: "FAQ", section: "faq" },
     ],
     getApp: "Télécharger l’app",
     signIn: "Se connecter",
@@ -142,7 +143,7 @@ export const fr: Dictionary = {
   pricing: {
     title: "Un prix clair,",
     titleAccent: "annoncé avant.",
-    subtitle: "Payez en ligne par carte ou TWINT. Votre cagnotte de parrainage est déduite automatiquement.",
+    subtitle: "Payez en ligne par carte ou TWINT. Toute réduction suit les conditions de votre offre.",
     plans: [
       { id: "simple", name: "Simple", text: "Salarié·e, une seule source de revenu", featured: false },
       { id: "couple", name: "Couple", text: "Mariés ou partenaires, avec ou sans enfants", featured: false },
@@ -152,23 +153,14 @@ export const fr: Dictionary = {
     currency: "CHF",
   },
   referral: {
-    title: "20 CHF par ami.",
-    titleAccent: "Pour de vrai.",
-    text: "Partagez votre code. Quand la déclaration de votre ami est terminée et payée, 20 CHF arrivent dans votre cagnotte — déduits de votre prochaine facture.",
-    codeLabel: "Votre code",
+    title: "Parrainez vos proches.",
+    titleAccent: "Réduisez votre abonnement.",
+    text: "Nous vous envoyons un code personnel par e-mail. Si une personne l’utilise pour s’inscrire, nous pouvons vous proposer un abonnement au logiciel Fiskalis à prix réduit.",
+    codeLabel: "Code",
   },
   faq: {
-    title: "Questions fréquentes",
-    items: [
-      {
-        q: "Mes documents sont-ils en sécurité ?",
-        a: "Ils sont chiffrés pendant l’envoi et au repos, et seul votre conseiller y a accès. Chaque consultation est enregistrée dans un journal non modifiable. Nous respectons la loi suisse sur la protection des données (nLPD).",
-      },
-      { q: "Pourquoi n’y a-t-il pas de mot de passe ?", a: "Vous n’avez besoin de Fiskalis que quelques fois par an, et un mot de passe s’oublie et peut fuiter. Nous vous envoyons plutôt par e-mail un code à 6 chiffres, valable 10 minutes et utilisable une seule fois. Dans l’app, vous restez connecté et l’ouvrez simplement avec Face ID ou votre empreinte digitale." },
-      { q: "Je dois vraiment ne rien imprimer ?", a: "[RÉPONSE À RÉDIGER]" },
-      { q: "Quels cantons couvrez-vous ?", a: "[RÉPONSE À RÉDIGER — cantons couverts au lancement]" },
-      { q: "Comment fonctionne l’offre COLOS « jusqu’à 10 ans » ?", a: "[RÉPONSE À RÉDIGER — conditions de l’offre]" },
-    ],
+    title: publicPages.fr.faq.title,
+    items: publicPages.fr.faq.sections.map(s => ({ q: s.title, a: s.text })),
   },
   footer: {
     title: "Cette année, on s’en occupe.",

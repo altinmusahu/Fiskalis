@@ -33,7 +33,7 @@ export const appEn = {
     asideAccent: "Start on the computer, finish on the sofa.",
     backToSite: "fiskalis.ch",
     title: "Sign in or sign up",
-    intro: "Enter your e-mail address. New or returning — it’s the same step.",
+    intro: "Enter your e-mail address. New or returning, it’s the same step.",
     emailLabel: "E-mail address",
     emailPlaceholder: "name@example.ch",
     emailInvalid: "Type a valid e-mail address (e.g. name@example.ch).",

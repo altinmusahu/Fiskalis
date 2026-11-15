@@ -7,9 +7,7 @@ import { Footer } from "@/components/home/footer";
 import { Header } from "@/components/home/header";
 import { NoPassword } from "@/components/home/no-password";
 import { Hero } from "@/components/home/hero";
-import { Pillar } from "@/components/home/pillar";
 import { Pricing } from "@/components/home/pricing";
-import { Referral } from "@/components/home/referral";
 import { Steps } from "@/components/home/steps";
 import { HTML_LANG, LOCALES, hasLocale, localizedPath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/get-dictionary";
@@ -47,9 +45,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <Advisor t={t.advisor} />
         <Fiskabox t={t.fiskabox} />
         <NoPassword t={t.noPassword} stores={t.stores} locale={lang} />
-        <Pillar t={t.pillar} />
         <Pricing t={t.pricing} />
-        <Referral t={t.referral} />
         <Faq t={t.faq} />
       </main>
       <Footer t={t.footer} stores={t.stores} locale={lang} languageLabel={t.nav.languageLabel} />

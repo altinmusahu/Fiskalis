@@ -1,3 +1,4 @@
+import { publicPages } from "../public-pages";
 import type { Dictionary } from "../types";
 
 // Swiss Italian, formal "Lei".
@@ -11,8 +12,8 @@ export const it: Dictionary = {
     links: [
       { label: "Come funziona", section: "howItWorks" },
       { label: "Prezzi", section: "pricing" },
-      { label: "3° pilastro", section: "pillar" },
       { label: "Passaparola", section: "referral" },
+      { label: "FAQ", section: "faq" },
     ],
     getApp: "Scarica l’app",
     signIn: "Accedi",
@@ -143,7 +144,7 @@ export const it: Dictionary = {
   pricing: {
     title: "Un prezzo chiaro,",
     titleAccent: "annunciato prima.",
-    subtitle: "Paghi online con carta o TWINT. Il Suo credito passaparola viene dedotto automaticamente.",
+    subtitle: "Paghi online con carta o TWINT. Gli sconti seguono le condizioni della Sua offerta.",
     plans: [
       { id: "simple", name: "Semplice", text: "Dipendente, una sola fonte di reddito", featured: false },
       { id: "couple", name: "Coppia", text: "Sposati o in unione domestica, con o senza figli", featured: false },
@@ -153,23 +154,14 @@ export const it: Dictionary = {
     currency: "CHF",
   },
   referral: {
-    title: "20 CHF per ogni amico.",
-    titleAccent: "Davvero.",
-    text: "Condivida il Suo codice. Quando la dichiarazione del Suo amico è conclusa e pagata, 20 CHF arrivano sul Suo credito — dedotti dalla Sua prossima fattura.",
-    codeLabel: "Il Suo codice",
+    title: "Inviti i Suoi amici.",
+    titleAccent: "Risparmi sull’abbonamento.",
+    text: "Le inviamo un codice personale per e-mail. Se qualcuno lo usa per iscriversi, possiamo proporLe un prezzo ridotto per l’abbonamento software Fiskalis.",
+    codeLabel: "Code",
   },
   faq: {
-    title: "Domande frequenti",
-    items: [
-      {
-        q: "I miei documenti sono al sicuro?",
-        a: "Sono cifrati durante l’invio e l’archiviazione, e solo il Suo consulente vi ha accesso. Ogni consultazione è registrata in un registro non modificabile. Rispettiamo la legge svizzera sulla protezione dei dati (nLPD).",
-      },
-      { q: "Perché non c’è una password?", a: "Fiskalis Le serve solo qualche volta all’anno, e le password si dimenticano facilmente o possono essere rubate. Le inviamo invece per e-mail un codice a 6 cifre, valido 10 minuti e utilizzabile una sola volta. Nell’app resta connesso e la apre semplicemente con Face ID o la Sua impronta digitale." },
-      { q: "Davvero non devo stampare nulla?", a: "[RISPOSTA DA REDIGERE]" },
-      { q: "Quali cantoni coprite?", a: "[RISPOSTA DA REDIGERE — cantoni coperti al lancio]" },
-      { q: "Come funziona l’offerta COLOS «fino a 10 anni»?", a: "[RISPOSTA DA REDIGERE — condizioni dell’offerta]" },
-    ],
+    title: publicPages.it.faq.title,
+    items: publicPages.it.faq.sections.map(s => ({ q: s.title, a: s.text })),
   },
   footer: {
     title: "Quest’anno ce ne occupiamo noi.",
