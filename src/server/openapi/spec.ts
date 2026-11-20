@@ -8,16 +8,7 @@ import { personsModule } from "@/server/modules/persons";
 import { usersModule } from "@/server/modules/users";
 import { clientPaths, securitySchemes } from "./client-paths";
 
-/**
- * OpenAPI 3.1 document for the API, generated from the same Zod schemas the
- * routes validate with, so the docs can't drift from the real validation.
- *
- * Adding a CRUD resource: add one entry to `crudResources` below.
- */
-
 type JsonSchema = Record<string, unknown>;
-
-// ── Zod → JSON Schema ──────────────────────────────────────────────────────
 
 function toJsonSchema(schema: ZodType, io: "input" | "output"): JsonSchema {
   const json = z.toJSONSchema(schema, {
@@ -36,7 +27,6 @@ function toJsonSchema(schema: ZodType, io: "input" | "output"): JsonSchema {
   return json;
 }
 
-/** Turns an object schema (list query) into OpenAPI query parameters. */
 function queryParameters(schema: ZodType) {
   const json = toJsonSchema(schema, "input") as {
     properties?: Record<string, JsonSchema>;
@@ -49,8 +39,6 @@ function queryParameters(schema: ZodType) {
     schema: s,
   }));
 }
-
-// ── Shared pieces ──────────────────────────────────────────────────────────
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 

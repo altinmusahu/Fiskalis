@@ -112,7 +112,6 @@ export const it: Dictionary = {
     steps: [
       { title: "Inserisca la Sua e-mail", text: "Nuovo o già cliente, è lo stesso passaggio. Nessun modulo di registrazione." },
       { title: "Digiti il codice a 6 cifre", text: "Arriva per e-mail in pochi secondi, vale 10 minuti e funziona una sola volta." },
-      { title: "Poi solo Face ID o l’impronta", text: "Nell’app per iPhone e Android resta connesso e la apre con Face ID o la Sua impronta digitale." },
     ],
     whyTitle: "Perché nessuna password?",
     why: [

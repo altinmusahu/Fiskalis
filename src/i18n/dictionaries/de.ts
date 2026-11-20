@@ -112,7 +112,6 @@ export const de: Dictionary = {
     steps: [
       { title: "E-Mail eingeben", text: "Neu oder bereits Kunde – es ist derselbe Schritt. Kein Registrierungsformular." },
       { title: "6-stelligen Code eintippen", text: "Er kommt in Sekunden per E-Mail, gilt 10 Minuten und funktioniert nur einmal." },
-      { title: "Danach nur noch Face ID oder Fingerabdruck", text: "In der App für iPhone und Android bleiben Sie angemeldet und öffnen sie mit Face ID oder Ihrem Fingerabdruck." },
     ],
     whyTitle: "Warum kein Passwort?",
     why: [

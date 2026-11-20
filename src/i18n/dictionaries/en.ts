@@ -111,7 +111,6 @@ export const en: Dictionary = {
     steps: [
       { title: "Enter your e-mail", text: "New or returning, it’s the same step. No sign-up form." },
       { title: "Type the 6-digit code", text: "It arrives by e-mail within seconds, is valid for 10 minutes and works only once." },
-      { title: "Then just Face ID or your fingerprint", text: "In the iPhone and Android app you stay signed in, and the app opens with Face ID or your fingerprint." },
     ],
     whyTitle: "Why no password?",
     why: [

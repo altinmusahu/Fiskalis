@@ -64,10 +64,9 @@ export type Dictionary = {
     title: string;
     titleAccent: string;
     text: string;
-    steps: [Step, Step, Step];
+    steps: [Step, Step];
     whyTitle: string;
     why: [string, string, string];
-    /** Texts inside the illustration. */
     mock: { codeTitle: string; codeSent: string; unlock: string; unlockHint: string };
     web: string;
     webLink: string;

@@ -4,10 +4,6 @@ import type { Dictionary } from "@/i18n/types";
 import { StoreBadges } from "./store-badges";
 import { Accent } from "./ui";
 
-/**
- * "No password" section: how signing in works (e-mail code on the web and
- * the first time in the app, then Face ID / fingerprint on the phone).
- */
 export function NoPassword({ t, stores, locale }: { t: Dictionary["noPassword"]; stores: Dictionary["stores"]; locale: Locale }) {
   return (
     <section id="sign-in" className="mx-auto scroll-mt-24 max-w-6xl px-4 pb-20 sm:px-6 lg:pb-28">
@@ -55,25 +51,6 @@ export function NoPassword({ t, stores, locale }: { t: Dictionary["noPassword"];
                 <span className="block text-[0.8rem] text-ink-muted">{t.mock.codeSent}</span>
               </span>
             </div>
-            <div className="mt-5 grid grid-cols-6 gap-2">
-              {["4", "8", "1", "2", "9", "3"].map((d, i) => (
-                <span key={i} className="flex h-12 items-center justify-center rounded-xl border-2 border-navy/15 bg-white text-xl font-bold">
-                  {d}
-                </span>
-              ))}
-            </div>
-            <div className="mt-5 flex items-center gap-3 rounded-2xl bg-white p-4">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy text-cream">
-                <FaceIdIcon className="h-6 w-6" />
-              </span>
-              <span>
-                <span className="block font-semibold">{t.mock.unlock}</span>
-                <span className="flex items-center gap-1.5 text-[0.8rem] text-ink-muted">
-                  <FingerprintIcon className="h-4 w-4" />
-                  {t.mock.unlockHint}
-                </span>
-              </span>
-            </div>
           </div>
 
           <div className="rounded-3xl bg-white/10 p-6">
@@ -109,23 +86,6 @@ function MailIcon({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...stroke}>
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="m3 7 9 6 9-6" />
-    </svg>
-  );
-}
-
-function FaceIdIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...stroke}>
-      <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
-      <path d="M9 9v1M15 9v1M12 9v4h-1M9 15.5a4 4 0 0 0 6 0" />
-    </svg>
-  );
-}
-
-function FingerprintIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...stroke}>
-      <path d="M12 11v3a8 8 0 0 1-1.5 4.7M8.5 20a10 10 0 0 0 1.5-6v-3a2 2 0 0 1 4 0v2M15.9 18c.1-.7.1-1.3.1-2v-5a4 4 0 0 0-7.4-2M5 15a12 12 0 0 0 .4-3V11a6.6 6.6 0 0 1 .7-3M17.7 6a7 7 0 0 1 2.3 5v1.5" />
     </svg>
   );
 }

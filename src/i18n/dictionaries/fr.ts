@@ -111,7 +111,6 @@ export const fr: Dictionary = {
     steps: [
       { title: "Saisissez votre e-mail", text: "Nouveau ou déjà client, c’est la même étape. Aucun formulaire d’inscription." },
       { title: "Tapez le code à 6 chiffres", text: "Il arrive par e-mail en quelques secondes, reste valable 10 minutes et ne sert qu’une fois." },
-      { title: "Ensuite, Face ID ou votre empreinte", text: "Dans l’app iPhone et Android, vous restez connecté et l’app s’ouvre avec Face ID ou votre empreinte digitale." },
     ],
     whyTitle: "Pourquoi pas de mot de passe ?",
     why: [
