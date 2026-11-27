@@ -1,7 +1,10 @@
 import { boolean, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { baseColumns, money } from "./_columns";
 
-/** Prices shown at the end of registration. Not seeded: prices are still to be decided. */
+/**
+ * Optional fixed-price plans a staff member can assign to a dossier. The
+ * standard tariff lives in src/lib/pricing.ts; a plan overrides it.
+ */
 export const pricePlans = pgTable(
   "price_plans",
   {

@@ -1,4 +1,5 @@
 /** Non-translated homepage values shared by every language. */
+import { TARIFF } from "@/lib/pricing";
 
 export const LINKS = {
   /** Store listings: replace with the real URLs once the apps are published. */
@@ -22,14 +23,16 @@ export const SECTIONS = {
 } as const;
 export type SectionKey = keyof typeof SECTIONS;
 
-/** Prices in CHF, shown on the pricing cards. */
-export const PLAN_PRICES = {
-  simple: "29.99",
-  couple: "49.99",
-  owner: "69.99",
-  selfEmployed: "59.99",
+/** Pricing cards, in display order. Signed CHF amounts from the tariff (TTC). */
+export const PLAN_AMOUNTS = {
+  single: TARIFF.base.single,
+  family: TARIFF.base.family,
+  property: TARIFF.perProperty,
+  avsAi: -TARIFF.avsAiDiscount,
 } as const;
-export type PlanId = keyof typeof PLAN_PRICES;
+export type PlanId = keyof typeof PLAN_AMOUNTS;
+/** Cards that add to / subtract from a base price show "+ " / "− ". */
+export const PLAN_IS_ADJUSTMENT: Record<PlanId, boolean> = { single: false, family: false, property: true, avsAi: true };
 
 /** Example code shown in the referral banner (a real one would come from the user). */
 export const REFERRAL_EXAMPLE_CODE = "WELCOME20";

@@ -15,14 +15,21 @@ export type Dictionary = {
     languageLabel: string;
   };
   hero: {
-    badgeYear: string;
+    /** Season label, e.g. "Saison fiscale 2027" (pill) + "Déclaration 2026". */
+    badgeSeason: string;
     badge: string;
+    /** First line, then a second line with an underlined accent word. */
+    titleLine1: string;
     titleBefore: string;
     titleAccent: string;
     titleAfter: string;
-    lead: { before: string; strong: string; after: string };
-    /** Line under the store badges. */
-    available: string;
+    /** Paragraphs under the title. */
+    lead: [string, string];
+    /** Bold line; {price} is the single-person price from src/lib/pricing.ts. */
+    priceLine: string;
+    benefits: [string, string, string, string];
+    /** Main call to action (opens the web app's sign-in / onboarding). */
+    cta: string;
     trust: [string, string, string];
     phone: {
       greeting: string;
@@ -88,8 +95,12 @@ export type Dictionary = {
     title: string;
     titleAccent: string;
     subtitle: string;
-    plans: { id: PlanId; name: string; text: string; featured: boolean }[];
-    currency: string;
+    /** Amounts come from src/lib/pricing.ts; `unit` is shown after the amount. */
+    plans: { id: PlanId; name: string; unit?: string; featured: boolean }[];
+    /** Bold line under the cards. */
+    vatNote: string;
+    /** {discount} is the AVS/AI discount amount. */
+    avsAiNote: string;
   };
   referral: {
     title: string;

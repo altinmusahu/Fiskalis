@@ -5,6 +5,7 @@ import { ActionButton } from "@/components/admin/actions";
 import { chf, date } from "@/components/admin/format";
 import { NewPricePlanForm, PricePlanRow } from "@/components/admin/forms";
 import { Empty, PageTitle, Pill, Tabs, td, th } from "@/components/admin/ui";
+import { TARIFF } from "@/lib/pricing";
 import { getAdminViewer } from "@/server/auth/current-staff";
 import { adminService } from "@/server/modules/admin";
 
@@ -33,9 +34,19 @@ async function Pricing({ searchParams }: { searchParams: Promise<Search> }) {
 
       {tab === "plans" ? (
         <>
+          <section className="mb-5 rounded-2xl bg-white p-5 text-[0.9rem] shadow-sm">
+            <h2 className="font-bold">Published tariff (incl. VAT)</h2>
+            <p className="mt-1 text-ink-muted">
+              Single person {chf(String(TARIFF.base.single))} · Family {chf(String(TARIFF.base.family))} · + {chf(String(TARIFF.perProperty))} per property · − {chf(String(TARIFF.avsAiDiscount))} for AHV / IV
+            </p>
+            <p className="mt-2 text-ink-muted">
+              Every dossier gets an automatic quote from this tariff (defined in <code>src/lib/pricing.ts</code>). Securities / crypto, foreign income,
+              self-employed and family AHV / IV discounts are flagged for manual review. A dossier&apos;s agreed price, then its price plan, override the quote.
+            </p>
+          </section>
           <section className="overflow-x-auto rounded-2xl bg-white p-2 shadow-sm">
             {data.plans.length === 0 ? (
-              <div className="p-4"><Empty>No price plans yet. Prices are still to be decided: add them here when they are.</Empty></div>
+              <div className="p-4"><Empty>No price plans. Dossiers use the published tariff above; add a plan only for a fixed-price exception.</Empty></div>
             ) : (
               <table className="w-full min-w-[52rem] text-[0.9rem]">
                 <thead>

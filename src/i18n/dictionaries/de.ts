@@ -4,9 +4,9 @@ import type { Dictionary } from "../types";
 // Swiss Standard German: "ss" instead of "ß", formal "Sie".
 export const de: Dictionary = {
   meta: {
-    title: "Fiskalis — Ihre Steuern, erledigt von einem Menschen",
+    title: "Fiskalis — Steuerkompetenz. Digitale Einfachheit.",
     description:
-      "Schicken Sie Ihre Unterlagen als Foto, Ihr Berater erstellt Ihre Steuererklärung. Rund 15 Minuten Ihrer Zeit, ohne Ausdrucken, ohne Termin vor Ort.",
+      "Vertrauen Sie Ihre Steuererklärung einer Fachperson an: Unterlagen übermitteln, mit Ihrem Berater austauschen und online unterschreiben. Rund 15 Minuten Ihrer Zeit.",
   },
   nav: {
     links: [
@@ -20,18 +20,24 @@ export const de: Dictionary = {
     languageLabel: "Sprache",
   },
   hero: {
-    badgeYear: "2027",
-    badge: "Steuererklärungen 2027 offen · FR · DE",
-    titleBefore: "Ihre Steuern, erledigt von ",
-    titleAccent: "einem Menschen",
-    titleAfter: ". Bequem vom Sofa aus.",
-    lead: {
-      before:
-        "Schicken Sie Ihre Unterlagen als Foto. Ihr Berater prüft jeden Abzug und antwortet Ihnen per Nachricht. Sie unterschreiben in der App. Rund ",
-      strong: "15 Minuten",
-      after: " Ihrer Zeit — ohne Ausdrucken, ohne Termin vor Ort.",
-    },
-    available: "Erhältlich für iPhone und Android",
+    badgeSeason: "Steuersaison 2027",
+    badge: "Steuererklärung 2026",
+    titleLine1: "Vereinfachen Sie Ihre Steuern.",
+    titleBefore: "Optimieren Sie Ihre ",
+    titleAccent: "Abzüge",
+    titleAfter: ".",
+    lead: [
+      "Vertrauen Sie Ihre Steuererklärung einer Fachperson an und profitieren Sie von einer persönlichen Begleitung – direkt auf Ihrem Smartphone.",
+      "Übermitteln Sie Ihre Unterlagen, tauschen Sie sich mit Ihrem Berater aus und unterschreiben Sie Ihre Steuererklärung online.",
+    ],
+    priceLine: "Einzelperson: {price} inkl. MWST. Rund 15 Minuten Ihrer Zeit.",
+    benefits: [
+      "Ein persönlicher Steuerberater",
+      "Optimierte Abzüge",
+      "Transparente Preise",
+      "Kein Termin vor Ort nötig",
+    ],
+    cta: "Meine Steuererklärung starten",
     trust: ["Verschlüsselte Dokumente", "Elektronische Signatur nach ZertES", "nDSG-konform"],
     phone: {
       greeting: "Hallo Léa,",
@@ -141,16 +147,18 @@ export const de: Dictionary = {
     },
   },
   pricing: {
-    title: "Ein klarer Preis,",
-    titleAccent: "im Voraus bekannt.",
-    subtitle: "Bezahlen Sie online per Karte oder TWINT. Rabatte richten sich nach Ihrem Angebot.",
+    title: "Transparente Preise.",
+    titleAccent: "Zugängliche Expertise.",
+    subtitle: "Wählen Sie das passende Angebot für Ihre Situation. Ihr Preis steht fest, bevor Sie sich verpflichten.",
     plans: [
-      { id: "simple", name: "Einfach", text: "Angestellt, eine einzige Einkommensquelle", featured: false },
-      { id: "couple", name: "Paar", text: "Verheiratet oder eingetragen, mit oder ohne Kinder", featured: false },
-      { id: "owner", name: "Eigentümer", text: "Hypothek, Eigenmietwert, Unterhaltskosten", featured: true },
-      { id: "selfEmployed", name: "Selbstständig", text: "Selbstständige Erwerbstätigkeit", featured: false },
+      { id: "single", name: "Einzelperson", featured: true },
+      { id: "family", name: "Familie", featured: false },
+      { id: "property", name: "Liegenschaft", unit: "pro Liegenschaft", featured: false },
+      { id: "avsAi", name: "Pensionierte und IV-Beziehende", unit: "Rabatt", featured: false },
     ],
-    currency: "CHF",
+    vatNote: "Alle Preise inkl. MWST, ohne versteckte Kosten.",
+    avsAiNote:
+      "Vorzugstarif AHV und IV: Pensionierte sowie Bezügerinnen und Bezüger einer Rente der Invalidenversicherung erhalten einen Rabatt von {discount}.",
   },
   referral: {
     title: "Weiterempfehlen.",
@@ -164,7 +172,7 @@ export const de: Dictionary = {
   },
   footer: {
     title: "Dieses Jahr kümmern wir uns darum.",
-    tagline: "Die Treuhand mit menschlichem Gesicht",
+    tagline: "Steuerkompetenz. Digitale Einfachheit.",
     copyright: "© 2026 Fiskalis · fiskalis.ch",
     links: [
       { label: "AGB", href: "terms" },

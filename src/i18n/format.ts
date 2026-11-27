@@ -6,6 +6,21 @@ export function fmt(template: string, vars: Record<string, string | number>): st
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
+/**
+ * Swiss price notation, the same in every language: "CHF 79.–", "CHF 1’190.–",
+ * "CHF 49.90". `sign` adds "+ " / "− " for supplements and discounts.
+ */
+export function formatChf(amount: number | string, opts: { sign?: boolean } = {}): string {
+  const value = typeof amount === "string" ? Number(amount) : amount;
+  const abs = Math.abs(value);
+  const whole = Number.isInteger(Math.round(abs * 100) / 100);
+  // Grouped by hand: ICU versions disagree on the de-CH separator (' vs ’).
+  const [int, dec] = abs.toFixed(whole ? 0 : 2).split(".");
+  const number = int.replace(/\B(?=(\d{3})+(?!\d))/g, "’") + (dec ? `.${dec}` : "");
+  const sign = value < 0 ? "− " : opts.sign && value > 0 ? "+ " : "";
+  return `${sign}CHF ${number}${whole ? ".–" : ""}`;
+}
+
 /** 03.11.2026 in every language (Swiss style). */
 export function formatDate(iso: string | Date, locale: Locale): string {
   const d = typeof iso === "string" ? new Date(iso) : iso;

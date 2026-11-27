@@ -2,6 +2,7 @@ import "server-only";
 import { revokeAllSessions } from "@/server/auth/session";
 import { withTransaction } from "@/server/db/client";
 import { dossiers, SITUATION_CODES, type ChecklistCondition } from "@/server/db/schema";
+import { dossierPrice } from "@/lib/pricing";
 import { findPgError } from "@/server/lib/db-errors";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/server/lib/errors";
 import type { FilesService } from "@/server/modules/files/files.service";
@@ -217,6 +218,14 @@ export class AdminService {
       signatures,
       payments,
       plans: plans.map((p) => p.plan),
+      /** What the client sees before paying (same rules as the client app). */
+      price: dossierPrice({
+        agreedPriceChf: d.dossier.agreedPriceChf,
+        planPriceChf: plans.find((p) => p.plan.id === d.dossier.pricePlanId)?.plan.priceChf ?? null,
+        civilStatus: d.dossier.civilStatus,
+        persons,
+        situations,
+      }),
       staff,
       documentTypes: types.map((t) => ({ id: t.id, label: t.labelEn, code: t.code })),
       activity: tab === "activity" ? await this.repo.auditLog({ dossierId: id }, 200) : [],

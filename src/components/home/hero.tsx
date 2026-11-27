@@ -1,19 +1,24 @@
+import Link from "next/link";
+import { localizedPath, type Locale } from "@/i18n/config";
+import { fmt, formatChf } from "@/i18n/format";
 import type { Dictionary } from "@/i18n/types";
-import { StoreBadges } from "./store-badges";
+import { TARIFF } from "@/lib/pricing";
 import { Avatar, CheckIcon, DocIcon, HomeIcon, LockIcon, PenIcon, ShieldIcon, Tag } from "./ui";
 
 const trustIcons = [LockIcon, PenIcon, ShieldIcon];
 
-export function Hero({ t, stores }: { t: Dictionary["hero"]; stores: Dictionary["stores"] }) {
+export function Hero({ t, locale }: { t: Dictionary["hero"]; locale: Locale }) {
   return (
     <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-10 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-14">
       <div>
         <p className="inline-flex items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-4 text-[0.8rem] font-medium shadow-sm">
-          <span className="rounded-full bg-yellow px-2 py-0.5 text-[0.7rem] font-bold">{t.badgeYear}</span>
+          <span className="rounded-full bg-yellow px-2 py-0.5 text-[0.7rem] font-bold">{t.badgeSeason}</span>
           {t.badge}
         </p>
 
         <h1 className="mt-7 text-[2.7rem] font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-[4.1rem]">
+          {t.titleLine1}
+          <br />
           {t.titleBefore}
           <span className="relative inline-block font-serif font-normal italic">
             {t.titleAccent}
@@ -29,14 +34,25 @@ export function Hero({ t, stores }: { t: Dictionary["hero"]; stores: Dictionary[
           {t.titleAfter}
         </h1>
 
-        <p className="mt-7 max-w-xl text-[1.05rem] leading-relaxed text-ink-muted">
-          {t.lead.before}
-          <strong className="font-semibold text-navy">{t.lead.strong}</strong>
-          {t.lead.after}
+        {t.lead.map((p, i) => (
+          <p key={i} className={`${i === 0 ? "mt-7" : "mt-3"} max-w-xl text-[1.05rem] leading-relaxed text-ink-muted`}>
+            {p}
+          </p>
+        ))}
+        <p className="mt-4 max-w-xl text-[1.05rem] font-semibold leading-relaxed text-navy">
+          {fmt(t.priceLine, { price: formatChf(TARIFF.base.single) })}
         </p>
 
-        <StoreBadges t={stores} size="lg" className="mt-8" />
-        <p className="mt-3 text-[0.85rem] font-medium text-ink-muted">{t.available}</p>
+        <ul className="mt-4 flex max-w-xl flex-wrap gap-x-2 gap-y-1 text-[0.9rem] font-medium text-navy [&>li+li]:before:mr-2 [&>li+li]:before:text-orange [&>li+li]:before:content-['·']">
+          {t.benefits.map((b) => <li key={b}>{b}</li>)}
+        </ul>
+
+        <Link
+          href={localizedPath(locale, "/login")}
+          className="mt-8 inline-flex min-h-13 items-center justify-center rounded-xl bg-navy px-7 py-3.5 text-base font-semibold text-white shadow-sm hover:bg-navy-soft"
+        >
+          {t.cta}
+        </Link>
 
         <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-[0.8rem] text-ink-muted">
           {t.trust.map((label, i) => {

@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import { PenIcon } from "@/components/app/icons";
 import { Badge, Button, Skeleton } from "@/components/app/ui";
 import { Avatar } from "@/components/home/ui";
-import { getAppDictionary } from "@/i18n/app";
+import { getAppDictionary, type AppDictionary } from "@/i18n/app";
 import { DEFAULT_LOCALE, hasLocale, type Locale } from "@/i18n/config";
-import { fmt, formatDate } from "@/i18n/format";
+import { fmt, formatChf, formatDate } from "@/i18n/format";
+import type { DossierPrice } from "@/lib/pricing";
 import { requireOnboardedUser } from "@/server/auth/current-user";
 import { meService } from "@/server/modules/me";
 
@@ -92,10 +93,7 @@ async function Sign({ locale }: { locale: Locale }) {
 
           <section className="rounded-3xl bg-white p-5 shadow-sm">
             <h2 className="font-bold">{s.payTitle}</h2>
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-ink-muted">{s.price}</span>
-              <span className="text-right font-semibold">{data?.price ? `${data.price} CHF` : s.priceTbd}</span>
-            </div>
+            {data && <PriceBreakdown price={data.price} s={s} />}
             {paid ? (
               <p className="mt-3"><Badge status="validated">{s.paid} · {formatDate(paid.paidAt ?? paid.createdAt, locale)}</Badge></p>
             ) : (
@@ -111,6 +109,43 @@ async function Sign({ locale }: { locale: Locale }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Base price, supplements, discount and VAT-inclusive total, shown before payment. */
+function PriceBreakdown({ price, s }: { price: DossierPrice; s: AppDictionary["sign"] }) {
+  if (price.source === "agreed") {
+    return (
+      <dl className="mt-3 flex items-center justify-between gap-3">
+        <dt className="text-ink-muted">{s.agreedPrice}</dt>
+        <dd className="text-right font-semibold">{formatChf(price.total)}</dd>
+      </dl>
+    );
+  }
+  const estimate = price.review.length > 0;
+  return (
+    <div className="mt-3">
+      <dl className="flex flex-col gap-2 text-[0.95rem]">
+        {price.lines.map((l) => (
+          <div key={l.kind} className="flex items-center justify-between gap-3">
+            <dt className="text-ink-muted">
+              {s.lines[l.kind]}
+              {l.quantity > 1 ? ` × ${l.quantity}` : ""}
+            </dt>
+            <dd className="text-right">{formatChf(l.amount, { sign: l.kind === "property" || l.kind === "avsAiDiscount" })}</dd>
+          </div>
+        ))}
+        <div className="mt-1 flex items-center justify-between gap-3 border-t border-navy/10 pt-3">
+          <dt className="font-semibold">{estimate ? s.estimate : s.total}</dt>
+          <dd className="text-right font-bold">{formatChf(price.total)}</dd>
+        </div>
+      </dl>
+      {estimate && (
+        <p className="mt-3 text-[0.85rem] text-ink-muted">
+          {fmt(s.toConfirm, { items: price.review.map((r) => s.reviewReasons[r]).join(", ") })} {s.priceTbd}
+        </p>
+      )}
     </div>
   );
 }

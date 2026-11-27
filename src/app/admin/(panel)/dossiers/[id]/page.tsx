@@ -370,12 +370,43 @@ function SignaturesTab({ d }: { d: Detail }) {
   );
 }
 
+const QUOTE_LINE: Record<string, string> = { single: "Single person", family: "Family", property: "Property", avsAiDiscount: "AHV / IV discount" };
+const REVIEW: Record<string, string> = {
+  securities: "securities / crypto (tariff pending)",
+  abroad: "foreign income or assets (tariff not defined)",
+  selfEmployed: "self-employed (tariff to confirm)",
+  familyDiscount: "AHV / IV discount on a family return (eligibility to confirm, not applied)",
+  propertyCount: "rents out a home: confirm the number of properties",
+};
+
 function PaymentsTab({ d, isAdmin }: { d: Detail; isAdmin: boolean }) {
-  const plan = d.plans.find((p) => p.id === d.dossier.pricePlanId);
-  const price = d.dossier.agreedPriceChf ?? plan?.priceChf ?? null;
+  const price = d.price;
+  const total = price.total.toFixed(2);
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <Panel title="Payments" aside={`Price: ${chf(price)}`}>
+      <Panel title="Price shown to the client" aside={price.source === "agreed" ? "set by staff (agreed price or price plan)" : price.review.length ? "estimate: needs manual review" : "from the published tariff"}>
+        <table className="w-full text-[0.9rem]">
+          <tbody>
+            {price.source === "quote" && price.lines.map((l) => (
+              <tr key={l.kind} className="border-b border-navy/5">
+                <td className={td}>{QUOTE_LINE[l.kind]}{l.quantity > 1 ? ` × ${l.quantity}` : ""}</td>
+                <td className={`${td} text-right`}>{chf(String(l.amount))}</td>
+              </tr>
+            ))}
+            <tr>
+              <td className={`${td} font-semibold`}>Total incl. VAT</td>
+              <td className={`${td} text-right font-bold`}>{chf(total)}</td>
+            </tr>
+          </tbody>
+        </table>
+        {price.source === "quote" && price.review.length > 0 && (
+          <div className="mt-3 rounded-xl bg-[#fff1cf] px-4 py-3 text-[0.85rem] text-[#7a5a00]">
+            <p className="font-semibold">Set an agreed price before the client pays:</p>
+            <ul className="mt-1 list-disc pl-5">{price.review.map((r) => <li key={r}>{REVIEW[r]}</li>)}</ul>
+          </div>
+        )}
+      </Panel>
+      <Panel title="Payments" aside={`Price: ${chf(total)}`}>
         {d.payments.length === 0 ? <Empty>No payments yet.</Empty> : (
           <table className="w-full text-[0.9rem]">
             <thead><tr className="border-b border-navy/10"><th className={th}>Date</th><th className={th}>Amount</th><th className={th}>Method</th><th className={th}>Status</th><th className={th}>Reference</th><th className={th} /></tr></thead>
@@ -396,7 +427,7 @@ function PaymentsTab({ d, isAdmin }: { d: Detail; isAdmin: boolean }) {
       </Panel>
       {isAdmin && (
         <Panel title="Record a payment" aside="received outside the app (bank transfer, TWINT, …)">
-          <PaymentForm dossierId={d.dossier.id} suggested={price} />
+          <PaymentForm dossierId={d.dossier.id} suggested={total} />
         </Panel>
       )}
     </div>

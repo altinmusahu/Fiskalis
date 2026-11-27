@@ -3,9 +3,9 @@ import type { Dictionary } from "../types";
 
 export const fr: Dictionary = {
   meta: {
-    title: "Fiskalis — Vos impôts, faits par un humain",
+    title: "Fiskalis — L’expertise fiscale. La simplicité digitale.",
     description:
-      "Envoyez vos documents en photo, votre conseiller fait votre déclaration d’impôts. Environ 15 minutes de votre temps, sans imprimer, sans vous déplacer.",
+      "Confiez votre déclaration fiscale à un spécialiste : transmettez vos documents, échangez avec votre conseiller et signez en ligne. Environ 15 minutes de votre temps.",
   },
   nav: {
     links: [
@@ -19,18 +19,24 @@ export const fr: Dictionary = {
     languageLabel: "Langue",
   },
   hero: {
-    badgeYear: "2027",
-    badge: "Déclarations 2027 ouvertes · FR · DE",
-    titleBefore: "Vos impôts, faits par ",
-    titleAccent: "un humain",
-    titleAfter: ". Depuis votre canapé.",
-    lead: {
-      before:
-        "Envoyez vos documents en photo. Votre conseiller vérifie chaque déduction et vous répond par message. Vous signez dans l’app. Environ ",
-      strong: "15 minutes",
-      after: " de votre temps — sans imprimer, sans vous déplacer.",
-    },
-    available: "Disponible sur iPhone et Android",
+    badgeSeason: "Saison fiscale 2027",
+    badge: "Déclaration 2026",
+    titleLine1: "Simplifiez vos impôts.",
+    titleBefore: "Optimisez vos ",
+    titleAccent: "déductions",
+    titleAfter: ".",
+    lead: [
+      "Confiez votre déclaration fiscale à un spécialiste et bénéficiez d’un accompagnement personnalisé, directement depuis votre smartphone.",
+      "Transmettez vos documents, échangez avec votre conseiller et signez votre déclaration en ligne.",
+    ],
+    priceLine: "Personne seule : {price} TTC. Environ 15 minutes de votre temps.",
+    benefits: [
+      "Un conseiller fiscal personnel",
+      "Des déductions optimisées",
+      "Des tarifs transparents",
+      "Aucun déplacement nécessaire",
+    ],
+    cta: "Commencer ma déclaration",
     trust: ["Documents chiffrés", "Signature électronique ZertES", "Conforme nLPD"],
     phone: {
       greeting: "Bonjour Léa,",
@@ -140,16 +146,18 @@ export const fr: Dictionary = {
     },
   },
   pricing: {
-    title: "Un prix clair,",
-    titleAccent: "annoncé avant.",
-    subtitle: "Payez en ligne par carte ou TWINT. Toute réduction suit les conditions de votre offre.",
+    title: "Des tarifs transparents.",
+    titleAccent: "Une expertise accessible.",
+    subtitle: "Choisissez la formule adaptée à votre situation. Votre prix est annoncé avant tout engagement.",
     plans: [
-      { id: "simple", name: "Simple", text: "Salarié·e, une seule source de revenu", featured: false },
-      { id: "couple", name: "Couple", text: "Mariés ou partenaires, avec ou sans enfants", featured: false },
-      { id: "owner", name: "Propriétaire", text: "Hypothèque, valeur locative, frais d’entretien", featured: true },
-      { id: "selfEmployed", name: "Indépendant", text: "Activité lucrative indépendante", featured: false },
+      { id: "single", name: "Personne seule", featured: true },
+      { id: "family", name: "Famille", featured: false },
+      { id: "property", name: "Bien immobilier", unit: "par bien", featured: false },
+      { id: "avsAi", name: "Retraités et bénéficiaires AI", unit: "de réduction", featured: false },
     ],
-    currency: "CHF",
+    vatNote: "Tous nos prix sont TTC, sans frais cachés.",
+    avsAiNote:
+      "Tarif préférentiel AVS et AI : les retraités et les bénéficiaires de l’assurance-invalidité bénéficient d’une réduction de {discount}.",
   },
   referral: {
     title: "Parrainez vos proches.",
@@ -163,7 +171,7 @@ export const fr: Dictionary = {
   },
   footer: {
     title: "Cette année, on s’en occupe.",
-    tagline: "La fiduciaire à visage humain",
+    tagline: "L’expertise fiscale. La simplicité digitale.",
     copyright: "© 2026 Fiskalis · fiskalis.ch",
     links: [
       { label: "Conditions générales", href: "terms" },

@@ -40,7 +40,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     <>
       <Header t={t.nav} locale={lang} />
       <main>
-        <Hero t={t.hero} stores={t.stores} />
+        <Hero t={t.hero} locale={lang} />
         <Steps t={t.steps} />
         <Advisor t={t.advisor} />
         <Fiskabox t={t.fiskabox} />

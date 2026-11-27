@@ -2,6 +2,7 @@ import "server-only";
 import type { Language, Person, SituationCategory } from "@/server/db/schema";
 import { normalizeSwissMobile } from "@/server/auth/phone";
 import { ConflictError, NotFoundError, ValidationError } from "@/server/lib/errors";
+import { dossierPrice } from "@/lib/pricing";
 import { requiredItems } from "./checklist";
 import { currentTaxYear, documentLabel, FIRST_TAX_YEAR, LEGAL_VERSIONS, selectableTaxYears } from "./labels";
 import type { MeRepository } from "./me.repository";
@@ -348,16 +349,18 @@ export class MeService {
   async signAndPay(userId: string, year: number) {
     const dossier = await this.repo.findDossier(userId, year);
     if (!dossier) return null;
-    const [signatures, payments, plan] = await Promise.all([
+    const [signatures, payments, plan, persons, situations] = await Promise.all([
       this.repo.listSignatureRequests(dossier.id),
       this.repo.listPayments(dossier.id),
       dossier.pricePlanId ? this.repo.findPricePlan(dossier.pricePlanId) : undefined,
+      this.repo.listPersons(userId),
+      this.repo.listSituations(dossier.id),
     ]);
     return {
       dossierStatus: dossier.status,
       signatures,
       payments,
-      price: dossier.agreedPriceChf ?? plan?.priceChf ?? null,
+      price: dossierPrice({ agreedPriceChf: dossier.agreedPriceChf, planPriceChf: plan?.priceChf ?? null, civilStatus: dossier.civilStatus, persons, situations }),
     };
   }
 

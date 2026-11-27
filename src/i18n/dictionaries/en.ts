@@ -3,9 +3,9 @@ import type { Dictionary } from "../types";
 
 export const en: Dictionary = {
   meta: {
-    title: "Fiskalis — Your taxes, done by a human",
+    title: "Fiskalis — Tax expertise. Digital simplicity.",
     description:
-      "Send your documents as photos and your advisor prepares your tax return. About 15 minutes of your time, no printing, no trips to an office.",
+      "Hand your tax return to a specialist: send your documents, talk to your advisor and sign online. About 15 minutes of your time.",
   },
   nav: {
     links: [
@@ -19,18 +19,24 @@ export const en: Dictionary = {
     languageLabel: "Language",
   },
   hero: {
-    badgeYear: "2027",
-    badge: "tax returns now open · FR · DE",
-    titleBefore: "Your taxes, done by ",
-    titleAccent: "a human",
-    titleAfter: ". From your sofa.",
-    lead: {
-      before:
-        "Send your documents as photos. Your advisor checks every deduction and answers you by message. You sign in the app. About ",
-      strong: "15 minutes",
-      after: " of your time — no printing, no trips to an office.",
-    },
-    available: "Available on iPhone and Android",
+    badgeSeason: "2027 tax season",
+    badge: "2026 tax return",
+    titleLine1: "Simplify your taxes.",
+    titleBefore: "Optimise your ",
+    titleAccent: "deductions",
+    titleAfter: ".",
+    lead: [
+      "Hand your tax return to a specialist and get personal support, right from your smartphone.",
+      "Send your documents, talk to your advisor and sign your tax return online.",
+    ],
+    priceLine: "Single person: {price} incl. VAT. About 15 minutes of your time.",
+    benefits: [
+      "A personal tax advisor",
+      "Optimised deductions",
+      "Transparent prices",
+      "No trips to an office",
+    ],
+    cta: "Start my tax return",
     trust: ["Encrypted documents", "ZertES electronic signature", "Swiss FADP compliant"],
     phone: {
       greeting: "Hello Léa,",
@@ -140,16 +146,18 @@ export const en: Dictionary = {
     },
   },
   pricing: {
-    title: "A clear price,",
-    titleAccent: "announced upfront.",
-    subtitle: "Pay online by card or TWINT. Any subscription discount follows the conditions of your offer.",
+    title: "Transparent prices.",
+    titleAccent: "Accessible expertise.",
+    subtitle: "Choose the option that fits your situation. Your price is announced before you commit to anything.",
     plans: [
-      { id: "simple", name: "Simple", text: "Employed, a single source of income", featured: false },
-      { id: "couple", name: "Couple", text: "Married or partners, with or without children", featured: false },
-      { id: "owner", name: "Homeowner", text: "Mortgage, imputed rental value, maintenance costs", featured: true },
-      { id: "selfEmployed", name: "Self-employed", text: "Self-employed business activity", featured: false },
+      { id: "single", name: "Single person", featured: true },
+      { id: "family", name: "Family", featured: false },
+      { id: "property", name: "Property", unit: "per property", featured: false },
+      { id: "avsAi", name: "Pensioners and IV recipients", unit: "discount", featured: false },
     ],
-    currency: "CHF",
+    vatNote: "All our prices include VAT, with no hidden fees.",
+    avsAiNote:
+      "Reduced rate for AHV and IV: pensioners and recipients of invalidity insurance (IV) benefits get a {discount} discount.",
   },
   referral: {
     title: "Refer friends.",
@@ -163,7 +171,7 @@ export const en: Dictionary = {
   },
   footer: {
     title: "This year, we’ve got it covered.",
-    tagline: "The fiduciary with a human face",
+    tagline: "Tax expertise. Digital simplicity.",
     copyright: "© 2026 Fiskalis · fiskalis.ch",
     links: [
       { label: "Terms & conditions", href: "terms" },

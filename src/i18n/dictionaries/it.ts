@@ -4,9 +4,9 @@ import type { Dictionary } from "../types";
 // Swiss Italian, formal "Lei".
 export const it: Dictionary = {
   meta: {
-    title: "Fiskalis — Le Sue imposte, fatte da una persona",
+    title: "Fiskalis — La competenza fiscale. La semplicità digitale.",
     description:
-      "Invii i Suoi documenti in foto: il Suo consulente prepara la dichiarazione d’imposta. Circa 15 minuti del Suo tempo, senza stampare, senza spostarsi.",
+      "Affidi la Sua dichiarazione d’imposta a uno specialista: trasmetta i Suoi documenti, comunichi con il Suo consulente e firmi online. Circa 15 minuti del Suo tempo.",
   },
   nav: {
     links: [
@@ -20,18 +20,24 @@ export const it: Dictionary = {
     languageLabel: "Lingua",
   },
   hero: {
-    badgeYear: "2027",
-    badge: "Dichiarazioni 2027 aperte · FR · DE",
-    titleBefore: "Le Sue imposte, fatte da ",
-    titleAccent: "una persona",
-    titleAfter: ". Comodamente dal divano.",
-    lead: {
-      before:
-        "Invii i Suoi documenti in foto. Il Suo consulente verifica ogni deduzione e Le risponde per messaggio. Lei firma nell’app. Circa ",
-      strong: "15 minuti",
-      after: " del Suo tempo — senza stampare, senza spostarsi.",
-    },
-    available: "Disponibile per iPhone e Android",
+    badgeSeason: "Stagione fiscale 2027",
+    badge: "Dichiarazione 2026",
+    titleLine1: "Semplifichi le Sue imposte.",
+    titleBefore: "Ottimizzi le Sue ",
+    titleAccent: "deduzioni",
+    titleAfter: ".",
+    lead: [
+      "Affidi la Sua dichiarazione d’imposta a uno specialista e benefici di un accompagnamento personalizzato, direttamente dal Suo smartphone.",
+      "Trasmetta i Suoi documenti, comunichi con il Suo consulente e firmi la Sua dichiarazione online.",
+    ],
+    priceLine: "Persona sola: {price} IVA inclusa. Circa 15 minuti del Suo tempo.",
+    benefits: [
+      "Un consulente fiscale personale",
+      "Deduzioni ottimizzate",
+      "Prezzi trasparenti",
+      "Nessuno spostamento necessario",
+    ],
+    cta: "Iniziare la mia dichiarazione",
     trust: ["Documenti cifrati", "Firma elettronica ZertES", "Conforme alla nLPD"],
     phone: {
       greeting: "Buongiorno Léa,",
@@ -141,16 +147,18 @@ export const it: Dictionary = {
     },
   },
   pricing: {
-    title: "Un prezzo chiaro,",
-    titleAccent: "annunciato prima.",
-    subtitle: "Paghi online con carta o TWINT. Gli sconti seguono le condizioni della Sua offerta.",
+    title: "Prezzi trasparenti.",
+    titleAccent: "Competenza accessibile.",
+    subtitle: "Scelga la formula adatta alla Sua situazione. Il Suo prezzo viene comunicato prima di qualsiasi impegno.",
     plans: [
-      { id: "simple", name: "Semplice", text: "Dipendente, una sola fonte di reddito", featured: false },
-      { id: "couple", name: "Coppia", text: "Sposati o in unione domestica, con o senza figli", featured: false },
-      { id: "owner", name: "Proprietario", text: "Ipoteca, valore locativo, spese di manutenzione", featured: true },
-      { id: "selfEmployed", name: "Indipendente", text: "Attività lucrativa indipendente", featured: false },
+      { id: "single", name: "Persona sola", featured: true },
+      { id: "family", name: "Famiglia", featured: false },
+      { id: "property", name: "Immobile", unit: "per immobile", featured: false },
+      { id: "avsAi", name: "Pensionati e beneficiari AI", unit: "di sconto", featured: false },
     ],
-    currency: "CHF",
+    vatNote: "Tutti i nostri prezzi sono IVA inclusa, senza costi nascosti.",
+    avsAiNote:
+      "Tariffa agevolata AVS e AI: i pensionati e i beneficiari dell’assicurazione invalidità beneficiano di uno sconto di {discount}.",
   },
   referral: {
     title: "Inviti i Suoi amici.",
@@ -164,7 +172,7 @@ export const it: Dictionary = {
   },
   footer: {
     title: "Quest’anno ce ne occupiamo noi.",
-    tagline: "La fiduciaria dal volto umano",
+    tagline: "La competenza fiscale. La semplicità digitale.",
     copyright: "© 2026 Fiskalis · fiskalis.ch",
     links: [
       { label: "Condizioni generali", href: "terms" },
