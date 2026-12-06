@@ -241,6 +241,12 @@ Plus `GET /api/health` and the file upload endpoints: `GET/POST /api/files` (mul
 
 ## Mobile notifications (backend)
 
+**Database prerequisite:** Review [the standalone SQL script](scripts/sql/fiskalis-notifications.sql)
+separately. It is intentionally outside `drizzle/`, so the normal deployment migration
+command will not run it. Do not deploy code from this branch to a database where
+that script has not been applied: the admin message and completion flows require
+these tables.
+
 The client API uses the existing session. Mobile registers its Expo push token with
 `PUT /api/me/push-device` (Bearer authentication, JSON `{ token, platform }` with
 `android` or `ios`). There is one token per session. Use `DELETE` on the same
@@ -267,7 +273,7 @@ outbox jobs without logging device tokens or payloads.
 
 `npm run test:notifications` runs the fake-provider test without any credentials.
 For the integration test, use a **fresh, disposable local PostgreSQL database**
-with the full migrations applied and a development server on `127.0.0.1` with
+with the existing migrations and standalone notification SQL applied, plus a development server on `127.0.0.1` with
 `ADMIN_HOST=admin.fiskalis.test`. Set the test-only
 `NOTIFICATION_TEST_DATABASE_URL` and `NOTIFICATION_TEST_HTTP_URL` to these local
 services. It creates fixture rows and uses a fake provider; never point it at a
