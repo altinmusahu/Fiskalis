@@ -64,6 +64,13 @@
       "when": 1794081544352,
       "tag": "0008_admin_panel",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796588352368,
+      "tag": "0009_notifications",
+      "breakpoints": true
     }
   ]
 }
