@@ -14,3 +14,4 @@ export * from "./messages";
 export * from "./payments";
 export * from "./signatures";
 export * from "./relations";
+export * from "./notifications";

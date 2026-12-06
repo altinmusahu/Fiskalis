@@ -234,8 +234,8 @@ export class AdminRepository {
 
   // ── One dossier ────────────────────────────────────────────────────────────
 
-  async findDossier(id: string, scope: Scope) {
-    const [row] = await this.db
+  async findDossier(id: string, scope: Scope, lock = false) {
+    const query = this.db
       .select({
         ...getTableColumns(dossiers),
         cantonCode: cantons.code,
@@ -251,6 +251,7 @@ export class AdminRepository {
       .innerJoin(client, eq(client.id, dossiers.clientId))
       .where(and(eq(dossiers.id, id), this.scoped(scope)))
       .limit(1);
+    const [row] = await (lock ? query.for("update", { of: dossiers }) : query);
     if (!row) return undefined;
     const { cantonCode, cantonName, clientName: name, clientEmail: email, clientPhone: phone, clientLanguage: language, advisorName, ...dossier } = row;
     return {

@@ -1,5 +1,5 @@
 import "server-only";
-import { getDb } from "@/server/db/client";
+import { getDb, type DbExecutor } from "@/server/db/client";
 import { accessLogs } from "@/server/db/schema";
 
 export type AuditEntry = {
@@ -14,8 +14,8 @@ export type AuditEntry = {
  * Appends to the access log (nLPD). The table is append-only at the
  * database level, so entries can't be edited or deleted afterwards.
  */
-export async function audit(entry: AuditEntry) {
-  await getDb()
+export async function audit(entry: AuditEntry, db: DbExecutor = getDb()) {
+  await db
     .insert(accessLogs)
     .values({
       actorId: entry.actorId,

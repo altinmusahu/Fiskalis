@@ -1,6 +1,6 @@
 import "server-only";
 import { revokeAllSessions } from "@/server/auth/session";
-import { withTransaction } from "@/server/db/client";
+import { withTransaction, type DbExecutor } from "@/server/db/client";
 import { dossiers, SITUATION_CODES, type ChecklistCondition } from "@/server/db/schema";
 import { dossierPrice } from "@/lib/pricing";
 import { findPgError } from "@/server/lib/db-errors";
@@ -9,6 +9,7 @@ import type { FilesService } from "@/server/modules/files/files.service";
 import { requiredItems } from "@/server/modules/me/checklist";
 import { documentLabel, selectableTaxYears } from "@/server/modules/me/labels";
 import type { MeService } from "@/server/modules/me/me.service";
+import { enqueueNotification } from "@/server/modules/notifications/notifications.repository";
 import type { Storage } from "@/server/storage/storage";
 import { AdminRepository, type DossierFilters, type Scope } from "./admin.repository";
 import { audit } from "./audit";
@@ -47,8 +48,8 @@ export class AdminService {
     if (v.role !== "admin") throw new ForbiddenError();
   }
 
-  private log(v: Viewer, action: string, dossierId?: string | null, detail?: string | null) {
-    return audit({ actorId: v.id, action, dossierId, detail, ip: v.ip });
+  private log(v: Viewer, action: string, dossierId?: string | null, detail?: string | null, db?: DbExecutor) {
+    return audit({ actorId: v.id, action, dossierId, detail, ip: v.ip }, db);
   }
 
   private async requireDossier(v: Viewer, id: string) {
@@ -233,35 +234,42 @@ export class AdminService {
   }
 
   async updateDossier(v: Viewer, id: string, patch: { status?: DossierStatus; advisorId?: string | null; pricePlanId?: string | null; agreedPriceChf?: string | null }) {
-    const d = await this.requireDossier(v, id);
-    const data: Partial<typeof dossiers.$inferInsert> = {};
-    const changes: [string, string][] = [];
+    return withTransaction(async tx => {
+      const repo = new AdminRepository(tx);
+      const d = await repo.findDossier(id, scopeOf(v), true);
+      if (!d) throw new NotFoundError("Dossier");
+      const data: Partial<typeof dossiers.$inferInsert> = {};
+      const changes: [string, string][] = [];
 
-    if (patch.status && patch.status !== d.dossier.status) {
-      data.status = patch.status;
-      if (patch.status === "submitted" && !d.dossier.submittedAt) data.submittedAt = new Date();
-      changes.push(["dossier.status_changed", `${d.dossier.status} → ${patch.status}`]);
-    }
-    if (patch.advisorId !== undefined && patch.advisorId !== d.dossier.advisorId) {
-      this.requireAdmin(v); // advisors can't hand dossiers around
-      const to = patch.advisorId ? await this.requireStaffMember(patch.advisorId) : null;
-      data.advisorId = patch.advisorId;
-      changes.push(["dossier.advisor_changed", `${d.advisorName ?? "Unassigned"} → ${to ? (to.name ?? to.email) : "Unassigned"}`]);
-    }
-    if (patch.pricePlanId !== undefined && patch.pricePlanId !== d.dossier.pricePlanId) {
-      const plan = patch.pricePlanId ? await this.repo.findPricePlan(patch.pricePlanId) : null;
-      if (patch.pricePlanId && !plan) throw new ValidationError("Unknown price plan");
-      data.pricePlanId = patch.pricePlanId;
-      changes.push(["dossier.price_plan_changed", plan ? plan.nameEn : "No plan"]);
-    }
-    if (patch.agreedPriceChf !== undefined && patch.agreedPriceChf !== d.dossier.agreedPriceChf) {
-      data.agreedPriceChf = patch.agreedPriceChf;
-      changes.push(["dossier.price_changed", `${d.dossier.agreedPriceChf ?? "—"} → ${patch.agreedPriceChf ?? "—"} CHF`]);
-    }
-    if (changes.length === 0) return { changed: 0 };
-    await this.repo.updateDossier(id, data);
-    for (const [action, detail] of changes) await this.log(v, action, id, detail);
-    return { changed: changes.length };
+      if (patch.status && patch.status !== d.dossier.status) {
+        data.status = patch.status;
+        if (patch.status === "submitted" && !d.dossier.submittedAt) data.submittedAt = new Date();
+        changes.push(["dossier.status_changed", `${d.dossier.status} → ${patch.status}`]);
+      }
+      if (patch.advisorId !== undefined && patch.advisorId !== d.dossier.advisorId) {
+        this.requireAdmin(v); // advisors can't hand dossiers around
+        const to = patch.advisorId ? await this.requireStaffMember(patch.advisorId) : null;
+        data.advisorId = patch.advisorId;
+        changes.push(["dossier.advisor_changed", `${d.advisorName ?? "Unassigned"} → ${to ? (to.name ?? to.email) : "Unassigned"}`]);
+      }
+      if (patch.pricePlanId !== undefined && patch.pricePlanId !== d.dossier.pricePlanId) {
+        const plan = patch.pricePlanId ? await repo.findPricePlan(patch.pricePlanId) : null;
+        if (patch.pricePlanId && !plan) throw new ValidationError("Unknown price plan");
+        data.pricePlanId = patch.pricePlanId;
+        changes.push(["dossier.price_plan_changed", plan ? plan.nameEn : "No plan"]);
+      }
+      if (patch.agreedPriceChf !== undefined && patch.agreedPriceChf !== d.dossier.agreedPriceChf) {
+        data.agreedPriceChf = patch.agreedPriceChf;
+        changes.push(["dossier.price_changed", `${d.dossier.agreedPriceChf ?? "—"} → ${patch.agreedPriceChf ?? "—"} CHF`]);
+      }
+      if (changes.length === 0) return { changed: 0 };
+      await repo.updateDossier(id, data);
+      if (data.status === "completed") {
+        await enqueueNotification(tx, { kind: "dossier_completed", recipientId: d.dossier.clientId, dossierId: id });
+      }
+      for (const [action, detail] of changes) await this.log(v, action, id, detail, tx);
+      return { changed: changes.length };
+    });
   }
 
   /** Validate / ask to redo / not needed this year / back to open. */
@@ -320,10 +328,17 @@ export class AdminService {
   }
 
   async sendMessage(v: Viewer, dossierId: string, body: string) {
-    await this.requireDossier(v, dossierId);
-    const m = await this.repo.createMessage(dossierId, v.id, body);
-    await this.log(v, "message.sent", dossierId, null);
-    return { id: m.id };
+    return withTransaction(async tx => {
+      const repo = new AdminRepository(tx);
+      const d = await repo.findDossier(dossierId, scopeOf(v), true);
+      if (!d) throw new NotFoundError("Dossier");
+      const m = await repo.createMessage(dossierId, v.id, body);
+      await enqueueNotification(tx, {
+        kind: "advisor_message", recipientId: d.dossier.clientId, dossierId, messageId: m.id,
+      });
+      await this.log(v, "message.sent", dossierId, null, tx);
+      return { id: m.id };
+    });
   }
 
   /** Uploads the return (or mandate) and creates a signature request for the client and spouse. */

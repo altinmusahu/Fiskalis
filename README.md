@@ -238,3 +238,44 @@ The **admin-only** resource endpoints below are left over from the first scaffol
 | `documents` | userId, checklistItemId, scanStatus |
 
 Plus `GET /api/health` and the file upload endpoints: `GET/POST /api/files` (multipart `file`) and `GET/DELETE /api/files/:id` (GET returns a presigned download URL).
+
+## Mobile notifications (backend)
+
+**Database prerequisite:** Review [the standalone SQL script](scripts/sql/fiskalis-notifications.sql)
+separately. It is intentionally outside `drizzle/`, so the normal deployment migration
+command will not run it. Do not deploy code from this branch to a database where
+that script has not been applied: the admin message and completion flows require
+these tables.
+
+The client API uses the existing session. Mobile registers its Expo push token with
+`PUT /api/me/push-device` (Bearer authentication, JSON `{ token, platform }` with
+`android` or `ios`). There is one token per session. Use `DELETE` on the same
+endpoint to opt out while signed in; a revoked or expired session cannot receive
+new sends from the worker. Re-register on sign-in and token change. Never log tokens.
+
+Read the inbox with `GET /api/me/notifications`, optionally passing
+`?before=<nextCursor>` for older results, and mark a notice read with
+`PATCH /api/me/notifications/{id}/read`. Responses use the standard `data` envelope.
+Use `kind` and `taxYear` from the signed-in feed to open the relevant screen,
+and the existing message/dossier API to fetch and authorize the actual content.
+Push itself contains only generic localized text and an opaque notification ID.
+
+Advisor messages and transitions to `completed` add the inbox entry and per-device
+outbox jobs in the same transaction as the admin action. No push is sent from the web
+process. After applying migrations, run `npm run notifications:worker` in a
+**separate** process with the same `DATABASE_URL`; do not change the web process's
+start command. If Expo push security is enabled, assign `EXPO_PUSH_ACCESS_TOKEN` to
+the worker's secret environment. Store neither Firebase nor APNs keys in this
+repo or database. Start one worker initially. Retryable provider failures back off;
+a provider receipt is not proof a person saw a notification, and a worker crash
+after a provider accepts a request can lead to a duplicate push. Monitor failed
+outbox jobs without logging device tokens or payloads.
+
+`npm run test:notifications` runs the fake-provider test without any credentials.
+For the integration test, use a **fresh, disposable local PostgreSQL database**
+with the existing migrations and standalone notification SQL applied, plus a development server on `127.0.0.1` with
+`ADMIN_HOST=admin.fiskalis.test`. Set the test-only
+`NOTIFICATION_TEST_DATABASE_URL` and `NOTIFICATION_TEST_HTTP_URL` to these local
+services. It creates fixture rows and uses a fake provider; never point it at a
+shared or production database. This backend does not include the mobile UI or a
+physical-device test.

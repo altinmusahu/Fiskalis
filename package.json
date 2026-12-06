@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test:notifications": "node --conditions=react-server --import tsx --test tests/notifications.integration.test.ts",
+    "notifications:worker": "node --conditions=react-server --import tsx src/server/modules/notifications/run-worker.ts",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "db:generate": "drizzle-kit generate",
