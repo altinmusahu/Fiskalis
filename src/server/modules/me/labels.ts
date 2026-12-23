@@ -44,4 +44,4 @@ export const TAX_YEAR_HEADER = "x-fiskalis-year";
  * Versions of the legal texts the client accepts. Placeholders until the
  * final terms and privacy policy are published — bump on every change.
  */
-export const LEGAL_VERSIONS = { terms: "draft-2026-11", privacy: "draft-2026-11" } as const;
+export const LEGAL_VERSIONS = { terms: "draft-2026-12", privacy: "draft-2026-12" } as const;

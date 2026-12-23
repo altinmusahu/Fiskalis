@@ -1,4 +1,5 @@
 import "server-only";
+import { COMPANY, COMPANY_ADDRESS } from "@/lib/company";
 import { env } from "@/server/config/env";
 import type { Language } from "@/server/db/schema";
 import { ServiceUnavailableError } from "@/server/lib/errors";
@@ -39,7 +40,7 @@ export function loginCodeEmail(code: string, language: Language) {
   const c = COPY[language] ?? COPY.en;
   const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
   const subject = c.subject.replace("{code}", code);
-  const text = `${c.intro}\n\n${spaced}\n\n${c.validity}\n\n${c.ignore}\n\nFiskalis · fiskalis.ch`;
+  const text = `${c.intro}\n\n${spaced}\n\n${c.validity}\n\n${c.ignore}\n\nFiskalis · fiskalis.ch\n${COMPANY.name}, ${COMPANY_ADDRESS}`;
   const html = `<!doctype html><html lang="${language}"><body style="margin:0;background:#f7f1e8;font-family:Arial,Helvetica,sans-serif;color:#182f5e">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;padding:32px">
@@ -49,7 +50,7 @@ export function loginCodeEmail(code: string, language: Language) {
 <tr><td style="font-size:15px;line-height:1.5">${c.validity}</td></tr>
 <tr><td style="padding-top:16px;font-size:13px;color:#4a5875">${c.ignore}</td></tr>
 </table>
-<p style="font-size:12px;color:#4a5875">Fiskalis · fiskalis.ch</p>
+<p style="font-size:12px;color:#4a5875">Fiskalis · fiskalis.ch<br>${COMPANY.name}, ${COMPANY_ADDRESS}</p>
 </td></tr></table></body></html>`;
   return { subject, text, html };
 }

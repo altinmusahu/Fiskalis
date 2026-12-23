@@ -1,3 +1,4 @@
+import { COMPANY } from "@/lib/company";
 import { publicPages } from "../public-pages";
 import type { Dictionary } from "../types";
 
@@ -172,7 +173,7 @@ export const en: Dictionary = {
   footer: {
     title: "This year, we’ve got it covered.",
     tagline: "Tax expertise. Digital simplicity.",
-    copyright: "© 2026 Fiskalis · fiskalis.ch",
+    copyright: `© 2026 ${COMPANY.name} · fiskalis.ch`,
     links: [
       { label: "Terms & conditions", href: "terms" },
       { label: "Privacy", href: "privacy" },
