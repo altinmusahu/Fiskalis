@@ -74,6 +74,7 @@ export class UploadsService {
     const doc = await this.repo.findOwnDocument(userId, documentId);
     if (!doc) throw new NotFoundError("Document");
     const owned = await this.repo.findOwnChecklistItem(userId, doc.checklistItemId);
+    if (owned?.dossierStatus === "cancelled") throw new ConflictError("This dossier is cancelled");
     if (owned?.item.status === "validated") throw new ConflictError("Validated documents can’t be deleted");
 
     const pages = await this.repo.listPageFileIds(documentId);

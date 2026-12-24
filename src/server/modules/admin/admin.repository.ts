@@ -4,6 +4,7 @@ import type { DbExecutor } from "@/server/db/client";
 import { PAID_STATUSES } from "@/lib/payment-status";
 import {
   accessLogs,
+  cancellationRequests,
   cantons,
   checklistItems,
   consents,
@@ -51,6 +52,49 @@ const client = aliasedTable(users, "client");
 const clientName = sql<string>`coalesce(${client.name}, ${client.email}, 'Client')`;
 /** Subquery rather than a second alias of `users` (two aliases of one table confuse Drizzle's result types). */
 const advisorNameSql = sql<string | null>`(select coalesce(u.name, u.email) from users u where u.id = ${dossiers.advisorId})`;
+
+export type PaymentFilter = "paid" | "failed" | "refunded" | "attention";
+/** Access-log action; its detail is the payment id. */
+export const PAYMENT_HANDLED = "payment.marked_handled";
+
+/** Staff marked it as handled and nothing about the payment changed since. */
+const handled = sql`exists (
+  select 1 from access_logs l
+  where l.dossier_id = payments.dossier_id and l.action = ${PAYMENT_HANDLED} and l.detail = payments.id::text
+    and l.created_at >= greatest(
+      payments.updated_at,
+      (select max(r.updated_at) from refunds r where r.payment_id = payments.id),
+      (select max(c.updated_at) from cancellation_requests c where c.dossier_id = payments.dossier_id),
+      (select max(e.created_at) from payment_events e where e.payment_id = payments.id and e.error is not null),
+      (select max(p.paid_at) from payments p where p.dossier_id = payments.dossier_id)
+    )
+)`;
+
+/** Why a payment needs staff. Used in queries on payments joined with dossiers. */
+const attentionReasons = sql<string[]>`array_remove(array[
+  case when payments.status = 'disputed' and not ${handled} then 'Disputed' end,
+  case when payments.status = 'charged_back' and not ${handled} then 'Charged back' end,
+  case when payments.status in ('paid', 'partially_refunded') and not ${handled} and (
+    select r.status::text from refunds r where r.payment_id = payments.id order by r.created_at desc limit 1
+  ) = 'failed' then 'Refund failed' end,
+  case when exists (
+    select 1 from refunds r where r.payment_id = payments.id and r.status = 'pending' and r.created_at < now() - interval '1 hour'
+  ) then 'Refund not confirmed' end,
+  case when payments.status in ('paid', 'partially_refunded', 'disputed') and not ${handled} and exists (
+    select 1 from payments p where p.dossier_id = payments.dossier_id and p.id <> payments.id and p.status in ('paid', 'partially_refunded', 'disputed')
+  ) then 'Paid twice' end,
+  case when payments.status = 'paid' and dossiers.status = 'cancelled' and not ${handled}
+    and not exists (select 1 from refunds r where r.payment_id = payments.id)
+    and exists (
+      select 1 from cancellation_requests c left join users u on u.id = c.decided_by
+      where c.dossier_id = payments.dossier_id and c.status = 'approved'
+        and (c.decided_at < payments.paid_at or u.role is distinct from 'admin')
+  ) then 'Cancelled: decide on a refund' end,
+  case when payments.status in ('pending', 'failed', 'cancelled', 'expired') and not ${handled} and exists (
+    select 1 from payment_events e where e.payment_id = payments.id and e.error is not null and e.processed_at is not null
+  ) then 'Doesn''t match Payrexx' end
+]::text[], null)`;
+const needsAttention = sql`cardinality(${attentionReasons}) > 0`;
 
 /**
  * Read/write access for the admin panel. Every dossier-related query is
@@ -439,16 +483,52 @@ export class AdminRepository {
     return row;
   }
 
-  paymentRefunds(paymentId: string) {
-    return this.db.select().from(refunds).where(eq(refunds.paymentId, paymentId));
+  refundsOf(paymentIds: string[]) {
+    if (!paymentIds.length) return Promise.resolve([]);
+    return this.db.select().from(refunds).where(inArray(refunds.paymentId, paymentIds)).orderBy(asc(refunds.createdAt));
   }
 
-  insertRefund(data: typeof refunds.$inferInsert) {
-    return this.db.insert(refunds).values(data);
+  // ── Cancellations ──────────────────────────────────────────────────────────
+
+  dossierCancellations(dossierId: string) {
+    return this.db
+      .select({ ...getTableColumns(cancellationRequests), decidedByName: sql<string | null>`(select coalesce(u.name, u.email) from users u where u.id = ${cancellationRequests}.decided_by)` })
+      .from(cancellationRequests)
+      .where(eq(cancellationRequests.dossierId, dossierId))
+      .orderBy(desc(cancellationRequests.createdAt));
   }
 
-  updatePayment(id: string, data: Partial<typeof payments.$inferInsert>) {
-    return this.db.update(payments).set(data).where(eq(payments.id, id));
+  async openCancellation(dossierId: string) {
+    const [row] = await this.db
+      .select({ id: cancellationRequests.id })
+      .from(cancellationRequests)
+      .where(and(eq(cancellationRequests.dossierId, dossierId), eq(cancellationRequests.status, "requested")));
+    return row;
+  }
+
+  /** Open requests first (oldest on top), then the latest decisions. */
+  cancellations(scope: Scope, limit: number) {
+    return this.db
+      .select({ request: cancellationRequests, dossierId: dossiers.id, taxYear: dossiers.taxYear, dossierStatus: dossiers.status, clientName, advisorName: advisorNameSql })
+      .from(cancellationRequests)
+      .innerJoin(dossiers, eq(dossiers.id, cancellationRequests.dossierId))
+      .innerJoin(client, eq(client.id, dossiers.clientId))
+      .where(this.scoped(scope))
+      .orderBy(
+        sql`${cancellationRequests.status} = 'requested' desc`,
+        sql`case when ${cancellationRequests.status} = 'requested' then ${cancellationRequests.createdAt} end`,
+        desc(cancellationRequests.createdAt),
+      )
+      .limit(limit);
+  }
+
+  async openCancellationCount(scope: Scope) {
+    const [{ n }] = await this.db
+      .select({ n: count() })
+      .from(cancellationRequests)
+      .innerJoin(dossiers, eq(dossiers.id, cancellationRequests.dossierId))
+      .where(and(eq(cancellationRequests.status, "requested"), this.scoped(scope)));
+    return n;
   }
 
   // ── Users & staff ──────────────────────────────────────────────────────────
@@ -678,13 +758,49 @@ export class AdminRepository {
     return this.db.update(pricePlans).set(data).where(eq(pricePlans.id, id));
   }
 
-  allPayments(limit: number) {
+  allPayments(limit: number, filter?: PaymentFilter) {
+    const where = {
+      paid: inArray(payments.status, [...PAID_STATUSES]),
+      failed: eq(payments.status, "failed"),
+      refunded: sql`(${payments.status} in ('refunded', 'partially_refunded') or exists (select 1 from refunds r where r.payment_id = payments.id))`,
+      attention: needsAttention,
+    };
     return this.db
-      .select({ payment: payments, dossierId: dossiers.id, taxYear: dossiers.taxYear, clientName })
+      .select({ payment: payments, dossierId: dossiers.id, taxYear: dossiers.taxYear, clientName, reasons: attentionReasons })
       .from(payments)
       .innerJoin(dossiers, eq(dossiers.id, payments.dossierId))
       .innerJoin(client, eq(client.id, dossiers.clientId))
+      .where(filter && where[filter])
       .orderBy(desc(payments.createdAt))
+      .limit(limit);
+  }
+
+  async attentionCount() {
+    const [{ n }] = await this.db.select({ n: count() }).from(payments).innerJoin(dossiers, eq(dossiers.id, payments.dossierId)).where(needsAttention);
+    return n;
+  }
+
+  unpaidDossiers(limit: number) {
+    return this.db
+      .select({
+        dossierId: dossiers.id,
+        taxYear: dossiers.taxYear,
+        status: dossiers.status,
+        agreedPriceChf: dossiers.agreedPriceChf,
+        clientName,
+        advisorName: advisorNameSql,
+        paymentOpen: sql<boolean>`exists (select 1 from payments p where p.dossier_id = dossiers.id and p.status = 'pending' and (p.expires_at is null or p.expires_at > now()))`,
+      })
+      .from(dossiers)
+      .innerJoin(client, eq(client.id, dossiers.clientId))
+      .where(
+        and(
+          ne(dossiers.status, "cancelled"),
+          sql`${dossiers.agreedPriceChf} > 0`,
+          sql`not exists (select 1 from payments p where p.dossier_id = dossiers.id and p.status in ('paid', 'partially_refunded', 'refunded', 'disputed', 'charged_back'))`,
+        ),
+      )
+      .orderBy(desc(dossiers.updatedAt))
       .limit(limit);
   }
 

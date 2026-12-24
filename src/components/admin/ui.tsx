@@ -25,6 +25,10 @@ const PILL: Record<string, string> = {
   partially_refunded: "bg-[#e3e8f3] text-navy",
   disputed: "bg-[#fde0d8] text-orange-deep",
   charged_back: "bg-[#fde0d8] text-orange-deep",
+  requested: "bg-[#fde0d8] text-orange-deep",
+  approved: "bg-green-soft text-green",
+  withdrawn: "bg-[#ece7df] text-ink-muted",
+  succeeded: "bg-green-soft text-green",
 };
 
 export function Pill({ status, children }: { status: string; children?: ReactNode }) {

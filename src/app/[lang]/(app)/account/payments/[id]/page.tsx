@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CancelDossier, CancelledDossier } from "@/components/app/cancel-dossier";
+import { cancellationDates } from "@/components/app/cancellation-dates";
 import { PaidInfo } from "@/components/app/payment-card";
 import { PriceLines } from "@/components/app/price-lines";
 import { Badge, Card, Skeleton } from "@/components/app/ui";
@@ -9,6 +11,7 @@ import { DEFAULT_LOCALE, hasLocale, localizedPath } from "@/i18n/config";
 import { fmt, formatChf, formatDate } from "@/i18n/format";
 import { requireUser } from "@/server/auth/current-user";
 import { NotFoundError } from "@/server/lib/errors";
+import { cancellationsService } from "@/server/modules/cancellations";
 import { paymentsService } from "@/server/modules/payments";
 
 type Props = PageProps<"/[lang]/account/payments/[id]">;
@@ -36,6 +39,9 @@ async function PaymentDetails({ params }: { params: Props["params"] }) {
     }),
   ]);
   if (!payment) notFound();
+  const cancellation = await cancellationsService().overview(user.id, payment.dossierId);
+  const cancelDates = cancellationDates(cancellation, locale);
+  const paths = { messagesPath: localizedPath(locale, "/messages"), onboardingPath: localizedPath(locale, "/onboarding") };
   const p = t.pay;
 
   return (
@@ -78,6 +84,9 @@ async function PaymentDetails({ params }: { params: Props["params"] }) {
           </ul>
         </Card>
       )}
+      {cancellation.dossierStatus === "cancelled"
+        ? <CancelledDossier data={{ ...cancellation, canStartNewDossier: false }} dates={cancelDates} t={t.cancel} {...paths} />
+        : <CancelDossier data={cancellation} dates={cancelDates} t={t.cancel} messagesPath={paths.messagesPath} />}
     </div>
   );
 }

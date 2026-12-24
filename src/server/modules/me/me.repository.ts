@@ -70,6 +70,12 @@ export class MeRepository {
 
   // ── Dossiers ───────────────────────────────────────────────────────────────
   /** The year's dossier. After a cancellation there can be several: the active one wins, then the latest. */
+  /** False if the dossier is no longer a draft. */
+  async submitDossier(id: string): Promise<boolean> {
+    const rows = await this.db.update(dossiers).set({ status: "submitted", submittedAt: new Date() }).where(and(eq(dossiers.id, id), eq(dossiers.status, "draft"))).returning({ id: dossiers.id });
+    return rows.length > 0;
+  }
+
   async findDossier(userId: string, taxYear: number) {
     const [row] = await this.db
       .select({ dossier: dossiers, cantonCode: cantons.code })

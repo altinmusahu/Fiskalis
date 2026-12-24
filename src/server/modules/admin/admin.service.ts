@@ -2,21 +2,23 @@ import "server-only";
 import { revokeAllSessions } from "@/server/auth/session";
 import { withTransaction, type DbExecutor } from "@/server/db/client";
 import { dossiers, SITUATION_CODES, type ChecklistCondition } from "@/server/db/schema";
-import { fromCents, sumLines, toCents } from "@/lib/money";
+import { fromCents, isPriceStep, sumLines, toCents } from "@/lib/money";
 import { locksPrice } from "@/lib/payment-status";
 import { COMPANY } from "@/lib/company";
 import { dossierPrice } from "@/lib/pricing";
 import { findPgError } from "@/server/lib/db-errors";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/server/lib/errors";
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/server/lib/errors";
 import type { FilesService } from "@/server/modules/files/files.service";
 import { requiredItems } from "@/server/modules/me/checklist";
 import { documentLabel, selectableTaxYears } from "@/server/modules/me/labels";
 import type { MeService } from "@/server/modules/me/me.service";
 import { enqueueNotification } from "@/server/modules/notifications/notifications.repository";
-import { nextReceiptNumber, paymentsService } from "@/server/modules/payments";
+import { cancellationsService } from "@/server/modules/cancellations";
+import { nextReceiptNumber, paymentsService, type RefundResult } from "@/server/modules/payments";
+import { PAYMENT_RULES } from "@/server/modules/payments/payments.config";
 import type { Storage } from "@/server/storage/storage";
-import { AdminRepository, type DossierFilters, type Scope } from "./admin.repository";
-import type { PriceItemInput, PricePlanInput } from "./admin.validation";
+import { AdminRepository, PAYMENT_HANDLED, type DossierFilters, type PaymentFilter, type Scope } from "./admin.repository";
+import type { CancellationDecision, PriceItemInput, PricePlanInput } from "./admin.validation";
 import { audit } from "./audit";
 import { toCsv } from "./csv";
 
@@ -87,8 +89,13 @@ export class AdminService {
     };
   }
 
-  sidebarBadge(v: Viewer) {
-    return this.repo.submittedCount(scopeOf(v));
+  async sidebarBadges(v: Viewer) {
+    const [submitted, cancellations, payments] = await Promise.all([
+      this.repo.submittedCount(scopeOf(v)),
+      this.repo.openCancellationCount(scopeOf(v)),
+      v.role === "admin" ? this.repo.attentionCount() : 0,
+    ]);
+    return { submitted, cancellations, payments };
   }
 
   /** Gives every unassigned open dossier to the advisor with the fewest open dossiers. */
@@ -176,7 +183,7 @@ export class AdminService {
 
   async dossier(v: Viewer, id: string, tab: string) {
     const d = await this.requireDossier(v, id);
-    const [persons, situations, items, pages, messages, signatures, payments, priceItems, plans, staff, types] = await Promise.all([
+    const [persons, situations, items, pages, messages, signatures, payments, priceItems, plans, staff, types, cancellations] = await Promise.all([
       this.repo.listPersons(d.dossier.clientId),
       this.repo.listSituations(id),
       this.repo.checklist(id),
@@ -188,7 +195,9 @@ export class AdminService {
       this.repo.pricePlans(),
       this.repo.staffOptions(),
       this.repo.documentTypes(),
+      this.repo.dossierCancellations(id),
     ]);
+    const refunds = await this.repo.refundsOf(payments.map((p) => p.id));
     if (tab === "messages") await this.repo.markClientMessagesRead(id, d.dossier.clientId);
     await this.log(v, "dossier.viewed", id, tab === "checklist" ? null : `Tab: ${tab}`);
 
@@ -228,6 +237,9 @@ export class AdminService {
       messages,
       signatures,
       payments,
+      refunds,
+      cancellations,
+      openCancellation: cancellations.find((c) => c.status === "requested") ?? null,
       priceItems,
       plans: plans.map((p) => p.plan),
       /** What the client sees before paying (same rules as the client app). */
@@ -253,6 +265,12 @@ export class AdminService {
       const changes: [string, string][] = [];
 
       if (patch.status && patch.status !== d.dossier.status) {
+        // The client may already have a new dossier for the same year.
+        if (d.dossier.status === "cancelled") throw new ConflictError("A cancelled dossier can't be reopened. The client can start a new one.");
+        if (patch.status === "cancelled") throw new ConflictError("Cancel the dossier from its Payments tab");
+        if (patch.status === "completed" && (await repo.openCancellation(id))) {
+          throw new ConflictError("The client asked to cancel this dossier. Approve or decline the request first.");
+        }
         data.status = patch.status;
         if (patch.status === "submitted" && !d.dossier.submittedAt) data.submittedAt = new Date();
         changes.push(["dossier.status_changed", `${d.dossier.status} → ${patch.status}`]);
@@ -377,6 +395,7 @@ export class AdminService {
   /** Uploads the return (or mandate) and creates a signature request for the client and spouse. */
   async sendForSignature(v: Viewer, dossierId: string, file: File, purpose: "tax_return" | "mandate" | "other") {
     const d = await this.requireDossier(v, dossierId);
+    if (d.dossier.status === "cancelled") throw new ConflictError("This dossier is cancelled");
     if (!SIGNABLE.has(file.type)) throw new ValidationError("Upload a PDF");
     const persons = await this.repo.listPersons(d.dossier.clientId);
     const self = persons.find((p) => p.relationship === "self");
@@ -423,25 +442,67 @@ export class AdminService {
     return { status };
   }
 
-  async refundPayment(v: Viewer, paymentId: string) {
+  private requireRefunds(v: Viewer) {
+    if (!PAYMENT_RULES.refundRoles.includes(v.role)) throw new ForbiddenError("You can't refund payments");
+  }
+
+  async refundPayment(v: Viewer, paymentId: string, input: { amountChf: string; reason: string }) {
+    this.requireRefunds(v);
+    if (!(await this.repo.findPayment(paymentId, scopeOf(v)))) throw new NotFoundError("Payment");
+    return paymentsService().refund(paymentId, input, { id: v.id, ip: v.ip });
+  }
+
+  /** Compares a payment and its refunds with Payrexx. */
+  async checkPayment(v: Viewer, paymentId: string) {
+    this.requireRefunds(v);
+    if (!(await this.repo.findPayment(paymentId, scopeOf(v)))) throw new NotFoundError("Payment");
+    await paymentsService().check(paymentId);
+    return { ok: true };
+  }
+
+  /** Takes a payment off the "needs attention" list until something changes again. */
+  async markPaymentHandled(v: Viewer, paymentId: string) {
     this.requireAdmin(v);
-    return withTransaction(async (tx) => {
-      const repo = new AdminRepository(tx);
-      const row = await repo.findPayment(paymentId, scopeOf(v), true);
-      if (!row) throw new NotFoundError("Payment");
-      const { payment } = row;
-      // Online payments are refunded through the provider, never by hand.
-      if (payment.provider === "payrexx") throw new ConflictError("Refund this payment through Payrexx");
-      if (payment.status !== "paid") throw new ConflictError("Only paid payments can be refunded");
-      const returned = (await repo.paymentRefunds(paymentId)).filter((r) => r.status !== "failed").reduce((sum, r) => sum + toCents(r.amountChf), 0);
-      const amount = toCents(payment.amountChf) - returned;
-      if (amount > 0) {
-        await repo.insertRefund({ paymentId, amountChf: fromCents(amount), status: "succeeded", reason: "Refunded outside the app", initiatedBy: v.id, completedAt: new Date() });
-      }
-      await repo.updatePayment(paymentId, { status: "refunded" });
-      await this.log(v, "payment.refunded", row.dossierId, `${fromCents(amount)} CHF · ${payment.method?.toUpperCase() ?? "—"}`, tx);
-      return { ok: true };
-    });
+    const row = await this.repo.findPayment(paymentId, scopeOf(v));
+    if (!row) throw new NotFoundError("Payment");
+    await this.log(v, PAYMENT_HANDLED, row.dossierId, paymentId);
+    return { ok: true };
+  }
+
+  // ── Cancellations ──────────────────────────────────────────────────────────
+
+  cancellations(v: Viewer) {
+    return this.repo.cancellations(scopeOf(v), 200);
+  }
+
+  /** Approving cancels the dossier. A refund that fails afterwards never brings it back. */
+  async decideCancellation(v: Viewer, dossierId: string, input: CancellationDecision): Promise<{ refund: RefundResult | null }> {
+    await this.requireDossier(v, dossierId);
+    const actor = { id: v.id, ip: v.ip };
+    if (input.decision === "decline") {
+      await cancellationsService().decline(actor, dossierId, input.note);
+      return { refund: null };
+    }
+    const { refund } = input;
+    if (refund) {
+      this.requireRefunds(v);
+      const row = await this.repo.findPayment(refund.paymentId, scopeOf(v));
+      if (row?.dossierId !== dossierId) throw new NotFoundError("Payment");
+      const cents = toCents(refund.amountChf);
+      const max = await paymentsService().refundableCents(refund.paymentId);
+      if (cents <= 0 || cents > max) throw new ValidationError(`Enter a refund between 0.05 and ${fromCents(max)} CHF`);
+      if (row.payment.provider === "payrexx" && !isPriceStep(cents)) throw new ValidationError("The refund must be a multiple of CHF 0.05");
+      if ((await this.repo.refundsOf([refund.paymentId])).some((r) => r.status === "pending")) throw new ConflictError("A refund is already in progress for this payment");
+    }
+    await cancellationsService().approve(actor, dossierId, input.note);
+    if (!refund) return { refund: null };
+    try {
+      return { refund: await paymentsService().refund(refund.paymentId, { amountChf: refund.amountChf, reason: `Cancellation: ${input.note}`.slice(0, 500) }, actor) };
+    } catch (err) {
+      const failure = err instanceof AppError ? err.message : "Unexpected error";
+      await this.log(v, "payment.needs_attention", dossierId, `Dossier cancelled, but the refund of ${refund.amountChf} CHF didn't start: ${failure}`);
+      return { refund: { status: "failed", failure } };
+    }
   }
 
   // ── Clients & staff ────────────────────────────────────────────────────────
@@ -635,8 +696,19 @@ export class AdminService {
 
   async pricing(v: Viewer) {
     this.requireAdmin(v);
-    const [plans, payments] = await Promise.all([this.repo.pricePlans(), this.repo.allPayments(200)]);
-    return { plans, payments };
+    return { plans: await this.repo.pricePlans() };
+  }
+
+  async paymentList(v: Viewer, filter: PaymentFilter | undefined) {
+    this.requireAdmin(v);
+    const rows = await this.repo.allPayments(200, filter);
+    return { rows, refunds: await this.repo.refundsOf(rows.map((r) => r.payment.id)) };
+  }
+
+  /** Dossiers with an agreed price and no money received. */
+  async unpaidDossiers(v: Viewer) {
+    this.requireAdmin(v);
+    return this.repo.unpaidDossiers(200);
   }
 
   async savePricePlan(v: Viewer, id: string, data: PricePlanInput) {

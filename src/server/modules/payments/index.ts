@@ -14,7 +14,7 @@ export const paymentsService = () => {
 
 export { PAYMENT_RULES } from "./payments.config";
 export type { BillingState } from "./billing-state";
-export { nextReceiptNumber, unreadableEvent, type Billing, type PaymentView } from "./payments.service";
+export { nextReceiptNumber, unreadableEvent, type Billing, type PaymentView, type RefundResult } from "./payments.service";
 export { startPaymentSchema } from "./payments.validation";
 export { receiptPdf } from "./receipt";
 export { isValidSignature, parseEvent } from "./payrexx.webhook";

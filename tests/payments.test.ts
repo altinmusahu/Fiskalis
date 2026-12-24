@@ -13,16 +13,18 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { getAppDictionary } from "../src/i18n/app";
 import { LOCALES } from "../src/i18n/config";
 import { billingState } from "../src/server/modules/payments/billing-state";
-import { isKnownStatus, nextStatus } from "../src/server/modules/payments/payment-status";
+import { cancellationPolicy } from "../src/server/modules/cancellations/policy";
+import { CancellationsService } from "../src/server/modules/cancellations/cancellations.service";
+import { isKnownStatus, nextStatus, reconcileRefunds, statusAfterRefunds } from "../src/server/modules/payments/payment-status";
 import { mismatch, PaymentsService } from "../src/server/modules/payments/payments.service";
 import { startPaymentSchema } from "../src/server/modules/payments/payments.validation";
-import { payrexxClient, PayrexxError, type NewGateway, type PayrexxApi, type PayrexxTransaction } from "../src/server/modules/payments/payrexx.client";
+import { isRefusal, payrexxClient, PayrexxError, type NewGateway, type PayrexxApi, type PayrexxTransaction } from "../src/server/modules/payments/payrexx.client";
 import { printable, receiptPdf } from "../src/server/modules/payments/receipt";
 import { isValidSignature, parseEvent } from "../src/server/modules/payments/payrexx.webhook";
 
 const transaction = (over: Partial<PayrexxTransaction> = {}): PayrexxTransaction => ({
   uuid: "tx-1", status: "confirmed", amountCents: 11900, currency: "CHF", referenceId: null, mode: "TEST",
-  time: "2027-02-01T10:00:00+01:00", brand: "twint", originalUuid: null, ...over,
+  time: "2027-02-01T10:00:00+01:00", brand: "twint", originalUuid: null, refundedCents: null, ...over,
 });
 const eventBody = (uuid: string, status: string) => Buffer.from(JSON.stringify({ transaction: { uuid, status, amount: 11900, mode: "TEST" } }));
 
@@ -52,7 +54,7 @@ test("status changes: late events never undo a payment", () => {
   for (const late of ["waiting", "expired", "cancelled", "declined", "confirmed"]) assert.equal(nextStatus("paid", late), null);
   for (const closed of ["expired", "cancelled", "failed"] as const) assert.equal(nextStatus(closed, "confirmed"), "paid");
   assert.equal(nextStatus("refunded", "confirmed"), null);
-  assert.equal(nextStatus("paid", "partially-refunded"), "partially_refunded");
+  assert.equal(nextStatus("paid", "partially-refunded"), null); // see reconcileRefunds
   assert.equal(nextStatus("paid", "chargeback"), "charged_back");
   assert.equal(nextStatus("paid", "constructor"), null);
   assert.equal(isKnownStatus("refund_pending") && isKnownStatus("refund-pending"), true);
@@ -93,6 +95,49 @@ test("Payrexx client: request format, safe links and errors without secrets", as
   await assert.rejects(failing.transaction("x"), (e: PayrexxError) => e.reason === "network" && !e.message.includes("top-secret"));
   const missing = payrexxClient({ instance: "demo", apiSecret: "k" }, async () => new Response("{}", { status: 404 }));
   assert.equal(await missing.gatewayStatus("1"), null);
+});
+
+test("refund totals: ours, partial and made directly in Payrexx", () => {
+  assert.equal(statusAfterRefunds(11900, 0), "paid");
+  assert.equal(statusAfterRefunds(11900, 5000), "partially_refunded");
+  assert.equal(statusAfterRefunds(11900, 11900), "refunded");
+  const r = (returnedCents: number, recordedCents: number, pendingCents: number | null) => reconcileRefunds({ returnedCents, recordedCents, pendingCents });
+  assert.deepEqual(r(5000, 0, 5000), { settlePending: true, outsideCents: 0 });
+  assert.deepEqual(r(7000, 0, 5000), { settlePending: true, outsideCents: 2000 });
+  assert.deepEqual(r(2000, 0, 5000), { settlePending: false, outsideCents: 2000 });
+  assert.deepEqual(r(5000, 5000, 3000), { settlePending: false, outsideCents: 0 });
+  assert.deepEqual(r(5000, 0, null), { settlePending: false, outsideCents: 5000 });
+});
+
+test("a refund is only failed when Payrexx clearly refused it", async () => {
+  const refund = (res: () => Response) => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const api = payrexxClient({ instance: "demo", apiSecret: "k" }, async (url, init) => (seen.push({ url: String(url), init }), res()));
+    return api.refund("tx-1", 5000).then((ok) => ({ ok, err: null, seen }), (err) => ({ ok: null, err, seen }));
+  };
+  const done = await refund(() => Response.json({ status: "success", data: [{ uuid: "re-1", status: "partially-refunded", amount: 6900 }] }));
+  assert.deepEqual(done.ok, { uuid: "re-1", status: "partially-refunded" });
+  assert.equal(done.seen[0].url, "https://api.payrexx.com/v1.19/Transaction/uuid:tx-1/refund/?instance=demo");
+  assert.deepEqual(JSON.parse(String(done.seen[0].init?.body)), { amount: 5000 });
+  const refused = await refund(() => Response.json({ status: "error", reason: "not_refundable" }, { status: 403 }));
+  assert.equal(isRefusal(refused.err), true);
+  assert.equal(refused.err.detail, "not_refundable");
+  for (const res of [() => new Response("", { status: 502 }), () => new Response("<html>"), () => { throw new Error("timeout"); }]) {
+    const unclear = await refund(res);
+    assert.ok(unclear.err instanceof PayrexxError);
+    assert.equal(isRefusal(unclear.err), false);
+    assert.equal(unclear.seen.length, 1); // never sent twice
+  }
+});
+
+test("cancellation table", () => {
+  assert.deepEqual(cancellationPolicy("draft", false), { action: "immediate", likelyRefund: "nothing_paid" });
+  assert.deepEqual(cancellationPolicy("draft", true), { action: "request", likelyRefund: "full" });
+  assert.deepEqual(cancellationPolicy("submitted", false), { action: "request", likelyRefund: "nothing_paid" });
+  assert.deepEqual(cancellationPolicy("submitted", true), { action: "request", likelyRefund: "full" });
+  assert.deepEqual(cancellationPolicy("in_progress", true), { action: "request", likelyRefund: "staff_decides" });
+  assert.deepEqual(cancellationPolicy("completed", true), { action: "contact_advisor", likelyRefund: "none" });
+  assert.deepEqual(cancellationPolicy("cancelled", false), { action: "none", likelyRefund: "none" });
 });
 
 test("payment card state", () => {
@@ -163,7 +208,17 @@ test("payments with a database", { skip: !url }, async (t) => {
       if (down || !found) throw new PayrexxError("network");
       return found;
     },
+    async refund(uuid, amountCents) {
+      sent.push(amountCents);
+      if (refundError) throw refundError;
+      const t = transactions.get(uuid)!;
+      t.refundedCents = (t.refundedCents ?? 0) + amountCents;
+      t.status = t.refundedCents === t.amountCents ? "refunded" : "partially-refunded";
+      return { uuid: `${uuid}-r${sent.length}`, status: t.status };
+    },
   };
+  const sent: number[] = [];
+  let refundError: PayrexxError | null = null;
   const service = new PaymentsService(db, api, { mode: "test", siteUrl: "https://fiskalis.test", sleep: () => new Promise((r) => setTimeout(r, 20)) });
 
   const canton = (await one("select id from cantons limit 1")).id;
@@ -284,6 +339,114 @@ test("payments with a database", { skip: !url }, async (t) => {
       assert.deepEqual(await service.list(b.client.id), []);
       assert.equal((await service.list(a.client.id)).length, 1);
       await assert.rejects(service.cancelOwn(b.client, paymentId), /not found/);
+    });
+
+    const staff = { id: (await one("insert into users (email, role) values ($1, 'admin') returning id", [`${randomUUID()}@example.test`])).id as string, ip: null };
+    const cancellations = new CancellationsService(db, service);
+    const paidDossier = async () => {
+      const d = await dossier();
+      const { paymentId } = await service.start(d.client, d.id, "en");
+      await deliver(paymentId);
+      return { ...d, paymentId };
+    };
+    const refund = (paymentId: string, amountChf: string) => service.refund(paymentId, { amountChf, reason: "Test" }, staff);
+    const status = async (id: string) => (await one("select status from dossiers where id = $1", [id])).status;
+
+    await t.test("two partial refunds, never more than was paid", async () => {
+      const { paymentId } = await paidDossier();
+      assert.equal((await refund(paymentId, "50.00")).status, "succeeded");
+      assert.equal((await payment(paymentId)).status, "partially_refunded");
+      await assert.rejects(refund(paymentId, "69.05"), /At most 69.00/);
+      await assert.rejects(refund(paymentId, "1.01"), /0.05/);
+      assert.equal((await refund(paymentId, "69.00")).status, "succeeded");
+      assert.equal((await payment(paymentId)).status, "refunded");
+      await assert.rejects(refund(paymentId, "1.00"), /can't be refunded/);
+      await deliver(paymentId, { status: "refunded", refundedCents: 11900 });
+      assert.equal((await one("select count(*)::int n from refunds where payment_id = $1", [paymentId])).n, 2);
+    });
+
+    await t.test("two staff refunding at once send one refund", async () => {
+      const { paymentId } = await paidDossier();
+      const before = sent.length;
+      const results = await Promise.allSettled([refund(paymentId, "119.00"), refund(paymentId, "119.00")]);
+      assert.equal(results.filter((x) => x.status === "fulfilled").length, 1);
+      assert.equal(sent.length, before + 1);
+    });
+
+    await t.test("refund timeout: stays pending, isn't repeated, and the webhook settles it", async () => {
+      const { paymentId } = await paidDossier();
+      refundError = new PayrexxError("network");
+      assert.equal((await refund(paymentId, "20.00")).status, "pending");
+      refundError = null;
+      const before = sent.length;
+      await assert.rejects(refund(paymentId, "20.00"), /in progress/);
+      assert.equal(sent.length, before);
+      await deliver(paymentId, { status: "partially-refunded", refundedCents: 2000 });
+      assert.deepEqual((await one("select status, amount_chf from refunds where payment_id = $1", [paymentId])), { status: "succeeded", amount_chf: "20.00" });
+      assert.equal((await payment(paymentId)).status, "partially_refunded");
+    });
+
+    await t.test("a refund Payrexx never received fails after ten minutes", async () => {
+      const { paymentId } = await paidDossier();
+      refundError = new PayrexxError("network");
+      await refund(paymentId, "20.00");
+      refundError = null;
+      const row = () => one("select status, failure_code from refunds where payment_id = $1", [paymentId]);
+      await service.check(paymentId);
+      assert.equal((await row()).status, "pending");
+      await pool.query("update refunds set created_at = now() - interval '11 minutes' where payment_id = $1", [paymentId]);
+      await service.check(paymentId);
+      assert.deepEqual(await row(), { status: "failed", failure_code: "unknown_at_payrexx" });
+      assert.equal((await payment(paymentId)).status, "paid");
+    });
+
+    await t.test("a refused refund fails and leaves the payment paid", async () => {
+      const { paymentId } = await paidDossier();
+      refundError = new PayrexxError("http_403", "not_refundable");
+      assert.deepEqual(await refund(paymentId, "20.00"), { status: "failed", failure: "not_refundable" });
+      refundError = null;
+      assert.equal((await payment(paymentId)).status, "paid");
+    });
+
+    await t.test("unpaid draft: cancelled at once, its payment closed, and a new dossier for the same year", async () => {
+      const d = await dossier();
+      const { paymentId } = await service.start(d.client, d.id, "en");
+      assert.equal((await cancellations.request(d.client, d.id, null)).dossierStatus, "cancelled");
+      assert.equal((await payment(paymentId)).status, "cancelled");
+      await assert.rejects(cancellations.request(d.client, d.id, null), /already cancelled/);
+      await assert.rejects(service.start(d.client, d.id, "en"));
+      const results = await Promise.allSettled([cancellations.startAgain(d.client, d.id), cancellations.startAgain(d.client, d.id)]);
+      assert.equal(results.filter((x) => x.status === "fulfilled").length, 1); // two clicks, one dossier
+    });
+
+    await t.test("paid or submitted: a request that can be withdrawn, declined or approved", async () => {
+      const d = await paidDossier();
+      assert.equal((await cancellations.request(d.client, d.id, "Moved")).request!.status, "requested");
+      assert.equal(await status(d.id), "draft");
+      await assert.rejects(cancellations.request(d.client, d.id, null), /already sent/);
+      assert.equal((await cancellations.withdraw(d.client, d.id)).request!.status, "withdrawn");
+      await assert.rejects(cancellations.decline(staff, d.id, "Note"), /no open request/);
+      for (const s of ["submitted", "in_progress"]) {
+        await pool.query("update dossiers set status = $1 where id = $2", [s, d.id]);
+        await cancellations.request(d.client, d.id, null);
+        await cancellations.decline(staff, d.id, "Nearly done");
+        assert.equal(await status(d.id), s);
+      }
+      await cancellations.request(d.client, d.id, null);
+      await cancellations.approve(staff, d.id, "Done");
+      assert.equal(await status(d.id), "cancelled");
+      await assert.rejects(cancellations.withdraw(d.client, d.id), /already decided/);
+      // The dossier stays cancelled whatever happens to the refund.
+      assert.equal((await refund(d.paymentId, "119.00")).status, "succeeded");
+    });
+
+    await t.test("completed dossiers can't be cancelled, other clients' dossiers aren't found", async () => {
+      const [a, b] = [await dossier(), await dossier()];
+      await assert.rejects(cancellations.request(b.client, a.id, null), /not found/);
+      await assert.rejects(cancellations.overview(b.client.id, a.id), /not found/);
+      await pool.query("update dossiers set status = 'completed' where id = $1", [a.id]);
+      await assert.rejects(cancellations.request(a.client, a.id, null), /Contact your advisor/);
+      await assert.rejects(cancellations.approve(staff, a.id, "Note"), /can't be cancelled/);
     });
   } finally {
     await pool.end();

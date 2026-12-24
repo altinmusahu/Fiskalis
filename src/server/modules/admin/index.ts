@@ -11,7 +11,7 @@ export const adminService = () => new AdminService(new AdminRepository(getDb()),
 
 export { AdminRepository, AdminService };
 export { DOSSIER_STATUSES, type Viewer } from "./admin.service";
-export type { DossierFilters } from "./admin.repository";
+export type { DossierFilters, PaymentFilter } from "./admin.repository";
 export { csvResponse } from "./csv";
 export { audit } from "./audit";
 export * from "./admin.validation";

@@ -8,9 +8,9 @@ import { dossierPriceItems, dossiers, paymentEvents, payments, refunds, users, t
 import { ConflictError, NotFoundError, ServiceUnavailableError, ValidationError } from "@/server/lib/errors";
 import { audit } from "@/server/modules/admin/audit";
 import { billingState, isExpired } from "./billing-state";
-import { isKnownStatus, nextStatus, wasPaid } from "./payment-status";
+import { isKnownStatus, nextStatus, reconcileRefunds, REFUND_STATUSES, statusAfterRefunds, wasPaid } from "./payment-status";
 import { PAYMENT_RULES } from "./payments.config";
-import { PayrexxError, type PayrexxApi, type PayrexxTransaction } from "./payrexx.client";
+import { isRefusal, PayrexxError, type PayrexxApi, type PayrexxTransaction } from "./payrexx.client";
 import type { WebhookEvent } from "./payrexx.webhook";
 import type { ReceiptData } from "./receipt";
 
@@ -19,6 +19,9 @@ const PROVIDER = "payrexx";
 const PREPARING_MS = 60_000;
 /** Don't hand out a link that is about to expire. */
 const MIN_VALIDITY_MS = 2 * 60_000;
+
+/** After this, a refund without an answer that Payrexx doesn't know has failed. */
+const UNANSWERED_REFUND_MS = 10 * 60_000;
 
 const CONFIRMING = "Your payment is being confirmed. Please wait a moment.";
 
@@ -199,7 +202,7 @@ export class PaymentsService {
       .orderBy(desc(paymentEvents.createdAt))
       .limit(1);
     if (event?.uuid) {
-      const { closeGateways } = await this.apply(await this.originalTransaction(event.uuid));
+      const { closeGateways } = await this.apply(await this.lookup(event.uuid));
       await this.closeGateways(closeGateways);
       const [now] = await this.db.select({ status: payments.status }).from(payments).where(eq(payments.id, payment.id));
       if (now.status !== "pending") return false;
@@ -321,7 +324,7 @@ export class PaymentsService {
     if (stored.processedAt) return { closeGateways: [] };
 
     try {
-      const result = await this.apply(await this.originalTransaction(event.uuid));
+      const result = await this.apply(await this.lookup(event.uuid));
       await this.db
         .update(paymentEvents)
         .set({ paymentId: result.paymentId, processedAt: new Date(), error: result.error })
@@ -337,14 +340,15 @@ export class PaymentsService {
     }
   }
 
-  /** The payment transaction as Payrexx has it now; for a refund event, the payment it belongs to. */
-  private async originalTransaction(uuid: string): Promise<PayrexxTransaction> {
+  /** The payment transaction as Payrexx has it now, plus the refund if the uuid is a refund's. */
+  private async lookup(uuid: string): Promise<{ t: PayrexxTransaction; refund: PayrexxTransaction | null }> {
     const t = await this.provider().transaction(uuid);
-    return t.originalUuid && t.originalUuid !== t.uuid ? this.provider().transaction(t.originalUuid) : t;
+    if (!t.originalUuid || t.originalUuid === t.uuid) return { t, refund: null };
+    return { t: await this.provider().transaction(t.originalUuid), refund: t };
   }
 
-  /** Brings our payment in line with a transaction, if everything about it matches. */
-  private async apply(t: PayrexxTransaction): Promise<{ paymentId: string | null; error: string | null; closeGateways: string[] }> {
+  /** Brings our payment and its refunds in line with a transaction, if everything about it matches. */
+  private async apply({ t, refund }: { t: PayrexxTransaction; refund: PayrexxTransaction | null }): Promise<{ paymentId: string | null; error: string | null; closeGateways: string[] }> {
     const none = { closeGateways: [] };
     const isUuid = t.referenceId !== null && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t.referenceId);
     const [found] = isUuid ? await this.db.select().from(payments).where(and(eq(payments.id, t.referenceId!), eq(payments.provider, PROVIDER))) : [];
@@ -366,47 +370,201 @@ export class PaymentsService {
         await this.attention(dossier.id, `Payment ${payment.id}: unknown Payrexx status "${t.status.slice(0, 40)}"`, tx);
         return { paymentId: payment.id, error: "unknown_status", ...none };
       }
-      const status = nextStatus(payment.status, t.status);
-      if (!status) return { paymentId: payment.id, error: null, ...none };
-
-      const firstPaid = wasPaid(status) && !payment.paidAt;
-      await tx
-        .update(payments)
-        .set({
-          status,
-          ...(firstPaid
-            ? {
-                paidAt: validDate(t.time) ?? new Date(),
-                method: t.brand === "twint" ? ("twint" as const) : ("card" as const),
-                providerReference: t.uuid,
-                receiptNumber: await nextReceiptNumber(tx),
-                failureCode: null,
-              }
-            : {}),
-        })
-        .where(eq(payments.id, payment.id));
-      await audit({ actorId: null, dossierId: dossier.id, action: `payment.${firstPaid ? "paid" : status}`, detail: `${payment.amountChf} CHF · Payrexx` }, tx);
-
-      const closeGateways: string[] = [];
-      if (firstPaid) {
-        const others = await tx.select().from(payments).where(and(eq(payments.dossierId, dossier.id), ne(payments.id, payment.id)));
-        if (others.some((p) => isPaidStatus(p.status))) {
-          await this.attention(dossier.id, "This dossier was paid twice. Refund one of the payments.", tx);
-        }
-        if (dossier.status === "cancelled") await this.attention(dossier.id, "A payment arrived for a cancelled dossier. Refund it if nothing is due.", tx);
-        // Another open link could take the money a second time.
-        for (const p of others.filter((o) => o.status === "pending")) {
-          await tx.update(payments).set({ status: "cancelled", failureCode: "paid_by_other_attempt" }).where(eq(payments.id, p.id));
-          if (p.providerGatewayId) closeGateways.push(p.providerGatewayId);
-        }
-      } else if (!wasPaid(status) && payment.providerGatewayId) {
-        closeGateways.push(payment.providerGatewayId);
-      }
-      if (status === "disputed" || status === "charged_back") {
-        await this.attention(dossier.id, `Payment ${payment.id} is ${status === "disputed" ? "disputed" : "charged back"}`, tx);
-      }
+      // A refunded payment was paid first, even if we missed that event.
+      const isRefund = REFUND_STATUSES.includes(t.status);
+      const status = nextStatus(payment.status, isRefund ? "confirmed" : t.status);
+      const closeGateways = status ? await this.changeStatus(tx, dossier, payment, status, t) : [];
+      if (isRefund || (status ?? payment.status) === "paid") await this.syncRefunds(tx, payment, t, refund);
       return { paymentId: payment.id, error: null, closeGateways };
     });
+  }
+
+  private async changeStatus(tx: Transaction, dossier: { id: string; status: string }, payment: Payment, status: Payment["status"], t: PayrexxTransaction): Promise<string[]> {
+    const firstPaid = wasPaid(status) && !payment.paidAt;
+    await tx
+      .update(payments)
+      .set({
+        status,
+        ...(firstPaid
+          ? {
+              paidAt: validDate(t.time) ?? new Date(),
+              method: t.brand === "twint" ? ("twint" as const) : ("card" as const),
+              providerReference: t.uuid,
+              receiptNumber: await nextReceiptNumber(tx),
+              failureCode: null,
+            }
+          : {}),
+      })
+      .where(eq(payments.id, payment.id));
+    await audit({ actorId: null, dossierId: dossier.id, action: `payment.${firstPaid ? "paid" : status}`, detail: `${payment.amountChf} CHF · Payrexx` }, tx);
+
+    const closeGateways: string[] = [];
+    if (firstPaid) {
+      const others = await tx.select().from(payments).where(and(eq(payments.dossierId, dossier.id), ne(payments.id, payment.id)));
+      if (others.some((p) => isPaidStatus(p.status))) {
+        await this.attention(dossier.id, "This dossier was paid twice. Refund one of the payments.", tx);
+      }
+      if (dossier.status === "cancelled") await this.attention(dossier.id, "A payment arrived for a cancelled dossier. Refund it if nothing is due.", tx);
+      // Another open link could take the money a second time.
+      for (const p of others.filter((o) => o.status === "pending")) {
+        await tx.update(payments).set({ status: "cancelled", failureCode: "paid_by_other_attempt" }).where(eq(payments.id, p.id));
+        if (p.providerGatewayId) closeGateways.push(p.providerGatewayId);
+      }
+    } else if (!wasPaid(status) && payment.providerGatewayId) {
+      closeGateways.push(payment.providerGatewayId);
+    }
+    if (status === "disputed" || status === "charged_back") {
+      await this.attention(dossier.id, `Payment ${payment.id} is ${status === "disputed" ? "disputed" : "charged back"}`, tx);
+    }
+    return closeGateways;
+  }
+
+  /** Under the payment lock: records what Payrexx refunded and updates the payment's status. */
+  private async syncRefunds(tx: Transaction, payment: Payment, t: PayrexxTransaction, refund: PayrexxTransaction | null) {
+    const rows = await tx.select().from(refunds).where(eq(refunds.paymentId, payment.id));
+    const pending = rows.find((r) => r.status === "pending");
+    const recorded = succeededCents(rows);
+
+    if (REFUND_STATUSES.includes(t.status)) {
+      const known = refund !== null && rows.some((r) => r.status === "succeeded" && r.providerReference === refund.uuid);
+      const viaRefund = refund && REFUND_STATUSES.includes(refund.status) && !known ? recorded + Math.abs(refund.amountCents) : null;
+      const returnedCents = t.status === "refunded" ? toCents(payment.amountChf) : (t.refundedCents ?? viaRefund);
+      if (returnedCents === null) {
+        if (!known) await this.attention(payment.dossierId, `Payment ${payment.id} was partly refunded, but Payrexx didn't say how much`, tx);
+      } else {
+        const { settlePending, outsideCents } = reconcileRefunds({ returnedCents, recordedCents: recorded, pendingCents: pending ? toCents(pending.amountChf) : null });
+        if (pending && settlePending) await this.settle(tx, payment, pending, refund?.uuid ?? null);
+        if (outsideCents > 0) {
+          await tx.insert(refunds).values({ paymentId: payment.id, amountChf: fromCents(outsideCents), status: "succeeded", reason: "Refunded directly in Payrexx", providerReference: refund?.uuid ?? null, completedAt: new Date() });
+          await audit({ actorId: null, dossierId: payment.dossierId, action: "refund.completed", detail: `${fromCents(outsideCents)} CHF · made directly in Payrexx` }, tx);
+        }
+      }
+    }
+    if (refund && pending && ["error", "declined", "cancelled", "expired"].includes(refund.status) && pending.providerReference === refund.uuid) {
+      await this.fail(tx, payment, pending, refund.status);
+    }
+    await this.updateRefundedStatus(tx, payment.id);
+  }
+
+  // ── Refunds (staff) ────────────────────────────────────────────────────────
+
+  /** What can still be refunded, in centimes. Pending refunds count as refunded. */
+  async refundableCents(paymentId: string): Promise<number> {
+    const [payment] = await this.db.select().from(payments).where(eq(payments.id, paymentId));
+    if (!payment) throw new NotFoundError("Payment");
+    return refundable(payment, await this.refundsOf([paymentId]));
+  }
+
+  /**
+   * Refunds a payment in full or in part. The caller checked the role. After a
+   * timeout the refund stays pending: it may have worked, so it's never sent again.
+   */
+  async refund(paymentId: string, input: { amountChf: string; reason: string }, actor: Actor): Promise<RefundResult> {
+    const cents = toCents(input.amountChf);
+    const started = await this.db.transaction(async (tx) => {
+      const payment = await this.lock(tx, paymentId);
+      const online = payment.provider === PROVIDER;
+      if (payment.status !== "paid" && payment.status !== "partially_refunded") {
+        throw new ConflictError(payment.status === "disputed" ? "This payment is in dispute. Settle it in Payrexx first." : "This payment can't be refunded");
+      }
+      const rows = await tx.select().from(refunds).where(eq(refunds.paymentId, paymentId));
+      if (rows.some((r) => r.status === "pending")) throw new ConflictError("A refund is already in progress for this payment");
+      if (cents <= 0) throw new ValidationError("Enter an amount above 0");
+      if (cents > refundable(payment, rows)) throw new ValidationError(`At most ${fromCents(refundable(payment, rows))} CHF can still be refunded`);
+      if (online && !isPriceStep(cents)) throw new ValidationError("The amount must be a multiple of CHF 0.05");
+      if (online) this.provider();
+
+      const [row] = await tx.insert(refunds).values({ paymentId, amountChf: fromCents(cents), reason: input.reason, initiatedBy: actor.id }).returning();
+      await audit({ actorId: actor.id, dossierId: payment.dossierId, action: "refund.started", detail: `${row.amountChf} CHF${online ? "" : " · outside the app"}`, ip: actor.ip }, tx);
+      if (!online) {
+        // Recorded by staff, who return the money themselves.
+        await this.settle(tx, payment, row, null, actor);
+        await this.updateRefundedStatus(tx, paymentId);
+      }
+      return { payment, row, online };
+    });
+    if (!started.online) return { status: "succeeded", failure: null };
+
+    const { row, payment } = started;
+    let answer: { uuid: string | null; status: string };
+    try {
+      answer = await this.provider().refund(payment.providerReference!, cents);
+    } catch (err) {
+      if (isRefusal(err)) {
+        const failure = err.detail ?? err.reason;
+        await this.finish(row.id, (tx, p, r) => this.fail(tx, p, r, failure));
+        return { status: "failed", failure };
+      }
+      await this.attention(payment.dossierId, `Payrexx didn't answer clearly to the refund of ${row.amountChf} CHF. Don't refund again: check it first.`);
+      return { status: "pending", failure: null };
+    }
+    if (REFUND_STATUSES.includes(answer.status)) {
+      await this.finish(row.id, (tx, p, r) => this.settle(tx, p, r, answer.uuid));
+      return { status: "succeeded", failure: null };
+    }
+    if (answer.uuid) await this.db.update(refunds).set({ providerReference: answer.uuid }).where(and(eq(refunds.id, row.id), eq(refunds.status, "pending")));
+    return { status: "pending", failure: null };
+  }
+
+  /**
+   * Asks Payrexx about a paid payment and its open refund. A refund that never
+   * got an answer and that Payrexx doesn't know after ten minutes has failed.
+   */
+  async check(paymentId: string): Promise<void> {
+    const [payment] = await this.db.select().from(payments).where(and(eq(payments.id, paymentId), eq(payments.provider, PROVIDER)));
+    if (!payment?.providerReference) throw new ConflictError("Nothing to check for this payment");
+    const pendingOf = async () => (await this.refundsOf([paymentId])).find((r) => r.status === "pending");
+    const before = await pendingOf();
+    const seen = await this.lookup(before?.providerReference ?? payment.providerReference);
+    await this.closeGateways((await this.apply(seen)).closeGateways);
+    const after = await pendingOf();
+    if (
+      after && after.id === before?.id && !after.providerReference &&
+      Date.now() - after.createdAt.getTime() > UNANSWERED_REFUND_MS &&
+      ["confirmed", "partially-refunded"].includes(seen.t.status)
+    ) {
+      await this.finish(after.id, (tx, p, r) => this.fail(tx, p, r, "unknown_at_payrexx"));
+    }
+  }
+
+  /** Dossier first, then payment. */
+  private async lock(tx: Transaction, paymentId: string): Promise<Payment> {
+    const [found] = await tx.select({ dossierId: payments.dossierId }).from(payments).where(eq(payments.id, paymentId));
+    if (!found) throw new NotFoundError("Payment");
+    await tx.select({ id: dossiers.id }).from(dossiers).where(eq(dossiers.id, found.dossierId)).for("update");
+    const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for("update");
+    return payment;
+  }
+
+  /** Ends a refund unless a webhook already did. */
+  private async finish(refundId: string, end: (tx: Transaction, payment: Payment, row: Refund) => Promise<void>) {
+    await this.db.transaction(async (tx) => {
+      const [found] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
+      const payment = await this.lock(tx, found.paymentId);
+      const [row] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
+      if (row.status !== "pending") return;
+      await end(tx, payment, row);
+      await this.updateRefundedStatus(tx, payment.id);
+    });
+  }
+
+  private async settle(tx: Transaction, payment: Payment, row: Refund, uuid: string | null, actor?: Actor) {
+    await tx.update(refunds).set({ status: "succeeded", completedAt: new Date(), providerReference: row.providerReference ?? uuid }).where(eq(refunds.id, row.id));
+    await audit({ actorId: actor?.id ?? null, dossierId: payment.dossierId, action: "refund.completed", detail: `${row.amountChf} CHF`, ip: actor?.ip }, tx);
+  }
+
+  private async fail(tx: Transaction, payment: Payment, row: Refund, code: string) {
+    await tx.update(refunds).set({ status: "failed", failureCode: code }).where(eq(refunds.id, row.id));
+    await audit({ actorId: null, dossierId: payment.dossierId, action: "refund.failed", detail: `${row.amountChf} CHF · ${code}` }, tx);
+    await this.attention(payment.dossierId, `Refund failed: ${row.amountChf} CHF (${code})`, tx);
+  }
+
+  private async updateRefundedStatus(tx: Transaction, paymentId: string) {
+    const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId));
+    if (!["paid", "partially_refunded", "refunded"].includes(payment.status)) return;
+    const rows = await tx.select().from(refunds).where(eq(refunds.paymentId, paymentId));
+    const status = statusAfterRefunds(toCents(payment.amountChf), succeededCents(rows));
+    if (status !== payment.status) await tx.update(payments).set({ status }).where(eq(payments.id, paymentId));
   }
 
   /** Something staff must look at: shown in the audit log and the server log. */
@@ -414,6 +572,15 @@ export class PaymentsService {
     console.error(`[payments] needs attention: ${detail}`);
     await audit({ actorId: null, dossierId, action: "payment.needs_attention", detail }, tx ?? this.db);
   }
+}
+
+export type RefundResult = { status: "succeeded" | "pending" | "failed"; failure: string | null };
+
+const succeededCents = (rows: Refund[]) => rows.filter((r) => r.status === "succeeded").reduce((sum, r) => sum + toCents(r.amountChf), 0);
+
+function refundable(payment: Payment, rows: Refund[]): number {
+  if (payment.status !== "paid" && payment.status !== "partially_refunded") return 0;
+  return toCents(payment.amountChf) - rows.filter((r) => r.status !== "failed").reduce((sum, r) => sum + toCents(r.amountChf), 0);
 }
 
 /** The agreed price in centimes, if its lines add up to it; otherwise null (staff must save it again). */

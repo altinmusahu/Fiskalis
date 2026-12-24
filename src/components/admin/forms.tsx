@@ -117,11 +117,13 @@ export function NewDossierForm({ clients, staff, cantons, years }: {
 
 // ── Dossier header (status, advisor, plan, price) ───────────────────────────
 
-export function DossierControls({ id, status, advisorId, price, staff, canAssign }: {
+export function DossierControls({ id, status, advisorId, price, unpaid, staff, canAssign }: {
   id: string;
   status: string;
   advisorId: string | null;
   price: { total: string; agreed: boolean };
+  /** Something is still due: warn before completing. */
+  unpaid: boolean;
   staff: { id: string; name: string | null; email: string | null }[];
   canAssign: boolean;
 }) {
@@ -132,8 +134,16 @@ export function DossierControls({ id, status, advisorId, price, staff, canAssign
   return (
     <div className="flex flex-wrap items-end gap-3">
       <Field label="Status">
-        <select disabled={busy} value={status} onChange={(e) => patch({ status: e.target.value })} className={`${sel} ${statusTone[status] ?? "bg-white"}`}>
-          {[["draft", "Draft"], ["submitted", "Submitted"], ["in_progress", "In progress"], ["completed", "Completed"], ["cancelled", "Cancelled"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        <select
+          disabled={busy || status === "cancelled"}
+          title={status === "cancelled" ? "A cancelled dossier can't be reopened" : undefined}
+          value={status}
+          onChange={(e) => {
+            if (e.target.value === "completed" && unpaid && !window.confirm("This dossier isn't paid yet. Complete it anyway?")) return;
+            patch({ status: e.target.value });
+          }}
+          className={`${sel} ${statusTone[status] ?? "bg-white"}`}>
+          {[["draft", "Draft"], ["submitted", "Submitted"], ["in_progress", "In progress"], ["completed", "Completed"], ...(status === "cancelled" ? [["cancelled", "Cancelled"]] : [])].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </Field>
       <Field label="Advisor">

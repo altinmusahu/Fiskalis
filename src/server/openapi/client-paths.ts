@@ -1,5 +1,6 @@
 import "server-only";
 import { z, type ZodType } from "zod";
+import { cancellationRequestSchema } from "@/server/modules/cancellations/cancellations.validation";
 import { startPaymentSchema } from "@/server/modules/payments/payments.validation";
 import {
   consentStepSchema,
@@ -128,6 +129,12 @@ export const clientPaths = {
   "/api/me/payments/{id}": { get: me("One of your payments with its price lines and refunds", { operationId: "me_payment", parameters: [id], responses: { "404": err("Not found") } }) },
   "/api/me/payments/{id}/receipt": { get: { tags: ["Me"], summary: "PDF receipt of a payment received", security: signedIn, operationId: "me_payment_receipt", parameters: [id, lang], responses: { "200": { description: "The receipt", content: { "application/pdf": {} } }, ...unauthorized, "404": err("No receipt") } } },
   "/api/me/payments/{id}/cancel": { post: me("Cancel an open payment (never the dossier)", { operationId: "me_payment_cancel", parameters: [id], responses: { "404": err("Not found"), "409": err("Being prepared or confirmed") } }) },
+  "/api/me/dossiers/{id}/cancellation": {
+    get: me("Can this dossier be cancelled, the likely refund and the latest request", { operationId: "me_cancellation", description: "`action`: `immediate`, `request`, `contact_advisor` or `none`. `likelyRefund`: `nothing_paid`, `full`, `staff_decides` or `none`.", parameters: [id], responses: { "404": err("Not your dossier") } }),
+    post: me("Cancel an unpaid draft, or send a cancellation request", { operationId: "me_cancellation_request", parameters: [id], requestBody: body(cancellationRequestSchema), responses: { "404": err("Not your dossier"), "409": err("Already requested, cancelled or completed, or a payment is being confirmed"), "429": err("Too many attempts") } }),
+    delete: me("Withdraw the open cancellation request", { operationId: "me_cancellation_withdraw", parameters: [id], responses: { "404": err("Not your dossier"), "409": err("Already decided") } }),
+  },
+  "/api/me/dossiers/{id}/restart": { post: { ...me("Start a new dossier for the year of a cancelled one", { operationId: "me_dossier_restart", parameters: [id] }), responses: { "201": okJson("New draft; continue with onboarding"), ...unauthorized, "404": err("Not your dossier"), "409": err("A dossier for this year exists") } } },
   "/api/me/messages": {
     get: me("Conversation with the advisor (marks their messages as read)", { operationId: "me_messages" }),
     post: { ...me("Write to the advisor", { operationId: "me_message_send", requestBody: body(messageSchema) }), responses: { "201": okJson("Sent"), ...unauthorized } },

@@ -2,18 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ActionButton } from "@/components/admin/actions";
 import { ago, chf, date, RELATION, shortDate, when } from "@/components/admin/format";
 import { DossierControls, PaymentForm, ReplyForm, RequestDocument, ReviewActions, SignatureUpload } from "@/components/admin/forms";
+import { CancellationForm } from "@/components/admin/cancellation-form";
+import { PaymentTable, remainingCents } from "@/components/admin/payment-table";
+import { fromCents } from "@/lib/money";
 import { PriceEditor } from "@/components/admin/price-editor";
 import { ArrowLeftIcon } from "@/components/admin/icons";
 import { Empty, Initials, LineTabs, Panel, Pill, ScanPill, td, th, toneFor } from "@/components/admin/ui";
 import { getAppDictionary } from "@/i18n/app";
-import { locksPrice } from "@/lib/payment-status";
+import { isPaidStatus, locksPrice } from "@/lib/payment-status";
 import { planName, type PriceLine } from "@/lib/price-lines";
 import { getViewer } from "@/server/auth/current-staff";
 import { NotFoundError } from "@/server/lib/errors";
 import { adminService } from "@/server/modules/admin";
+import { cancellationPolicy } from "@/server/modules/cancellations/policy";
+import { PAYMENT_RULES } from "@/server/modules/payments/payments.config";
 
 export const metadata: Metadata = { title: "Dossier" };
 
@@ -92,6 +96,7 @@ async function Dossier({ params, searchParams }: { params: Promise<{ id: string 
             status={d.dossier.status}
             advisorId={d.dossier.advisorId}
             price={{ total: d.price.total.toFixed(2), agreed: d.price.source === "agreed" }}
+            unpaid={d.price.total > 0 && !d.payments.some((p) => isPaidStatus(p.status) || p.status === "refunded")}
             staff={d.staff}
             canAssign={viewer.role === "admin"}
           />
@@ -99,12 +104,19 @@ async function Dossier({ params, searchParams }: { params: Promise<{ id: string 
         <LineTabs items={tabs} active={tab} />
       </header>
 
+      {d.openCancellation && tab !== "payments" && (
+        <p className="border-b border-navy/10 bg-[#fde0d8] px-4 py-3 text-[0.95rem] sm:px-6 lg:px-9">
+          <strong>The client asked to cancel this dossier</strong> ({date(d.openCancellation.createdAt)}).{" "}
+          <Link href={`/dossiers/${id}?tab=payments`} className="font-semibold underline underline-offset-4">Decide</Link>
+        </p>
+      )}
+
       <div className="px-4 py-6 sm:px-6 lg:px-9">
         {tab === "checklist" && <ChecklistTab d={d} itemId={typeof sp.item === "string" ? sp.item : undefined} pageId={typeof sp.page === "string" ? sp.page : undefined} />}
         {tab === "household" && <HouseholdTab d={d} />}
         {tab === "messages" && <MessagesTab d={d} />}
         {tab === "signatures" && <SignaturesTab d={d} />}
-        {tab === "payments" && <PaymentsTab d={d} isAdmin={viewer.role === "admin"} />}
+        {tab === "payments" && <PaymentsTab d={d} isAdmin={viewer.role === "admin"} canRefund={PAYMENT_RULES.refundRoles.includes(viewer.role)} clientName={self ? `${self.firstName} ${self.lastName}` : clientName} />}
         {tab === "activity" && <ActivityTab d={d} />}
       </div>
     </div>
@@ -394,7 +406,7 @@ const REVIEW: Record<string, string> = {
   propertyCount: "rents out a home: confirm the number of properties",
 };
 
-async function PaymentsTab({ d, isAdmin }: { d: Detail; isAdmin: boolean }) {
+async function PaymentsTab({ d, isAdmin, canRefund, clientName }: { d: Detail; isAdmin: boolean; canRefund: boolean; clientName: string }) {
   const price = d.price;
   const total = price.total.toFixed(2);
   return (
@@ -431,21 +443,7 @@ async function PaymentsTab({ d, isAdmin }: { d: Detail; isAdmin: boolean }) {
       </Panel>
       <Panel title="Payments" aside={`Price: ${chf(total)}`}>
         {d.payments.length === 0 ? <Empty>No payments yet.</Empty> : (
-          <table className="w-full text-[0.9rem]">
-            <thead><tr className="border-b border-navy/10"><th className={th}>Date</th><th className={th}>Amount</th><th className={th}>Method</th><th className={th}>Status</th><th className={th}>Reference</th><th className={th} /></tr></thead>
-            <tbody>
-              {d.payments.map((p) => (
-                <tr key={p.id} className="border-b border-navy/5 last:border-0">
-                  <td className={td}>{date(p.paidAt ?? p.createdAt)}</td>
-                  <td className={`${td} font-semibold`}>{chf(p.amountChf)}</td>
-                  <td className={td}>{p.method?.toUpperCase() ?? "—"}</td>
-                  <td className={td}><Pill status={p.status} /></td>
-                  <td className={td}>{p.providerReference ?? "—"}</td>
-                  <td className={td}>{p.status === "pending" && <ActionButton path={`/api/admin/payments/${p.id}/cancel`} label="Cancel this payment" variant="danger" confirm="Close this open payment? The client can no longer use its link. The dossier isn't cancelled." />}{isAdmin && p.status === "paid" && p.provider !== "payrexx" && <ActionButton path={`/api/admin/payments/${p.id}/refund`} label="Mark refunded" variant="danger" confirm={`Mark ${chf(p.amountChf)} as refunded? Do the actual refund in TWINT / the card provider.`} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <PaymentTable rows={d.payments.map((payment) => ({ payment, clientName, label: null, reasons: [] }))} refunds={d.refunds} canRefund={canRefund} />
         )}
       </Panel>
       {isAdmin && (
@@ -453,7 +451,49 @@ async function PaymentsTab({ d, isAdmin }: { d: Detail; isAdmin: boolean }) {
           <PaymentForm dossierId={d.dossier.id} suggested={total} />
         </Panel>
       )}
+      <Cancellation d={d} canRefund={canRefund} clientName={clientName} />
     </div>
+  );
+}
+
+function Cancellation({ d, canRefund, clientName }: { d: Detail; canRefund: boolean; clientName: string }) {
+  const open = d.openCancellation;
+  const { status } = d.dossier;
+  const refundable = d.payments.map((p) => ({ id: p.id, cents: remainingCents(p, d.refunds) })).filter((p) => p.cents > 0);
+  const paid = d.payments.some((p) => isPaidStatus(p.status));
+  const { likelyRefund } = cancellationPolicy(status, paid);
+  const past = d.cancellations.filter((c) => c !== open);
+  return (
+    <Panel title="Cancellation">
+      {open && (
+        <div className="mb-4 rounded-xl bg-[#fde0d8] px-4 py-3 text-[0.9rem]">
+          <p className="font-semibold">The client asked to cancel on {date(open.createdAt)}.</p>
+          <p className="mt-1 whitespace-pre-line">{open.reason ? `“${open.reason}”` : "No reason given."}</p>
+        </div>
+      )}
+      {status !== "cancelled" && status !== "completed" && (
+        <CancellationForm
+          dossierId={d.dossier.id}
+          clientName={clientName}
+          requested={open !== null}
+          paid={paid}
+          refund={canRefund && refundable.length > 0 ? { paymentId: refundable[0].id, max: fromCents(refundable[0].cents), suggestFull: likelyRefund === "full", others: refundable.length - 1 } : null}
+        />
+      )}
+      {status === "completed" && !open && <p className="text-[0.9rem] text-ink-muted">A completed dossier can&apos;t be cancelled. To correct a billing error, refund the payment.</p>}
+      {status === "cancelled" && past.length === 0 && <p className="text-[0.9rem] text-ink-muted">This dossier is cancelled.</p>}
+      {past.length > 0 && (
+        <ul className="mt-4 flex flex-col divide-y divide-navy/10 text-[0.9rem]">
+          {past.map((c) => (
+            <li key={c.id} className="flex flex-col gap-1 py-3">
+              <span className="flex flex-wrap items-center gap-3"><Pill status={c.status} />{date(c.decidedAt ?? c.updatedAt)}{c.decidedByName && ` · ${c.decidedByName}`}</span>
+              {c.reason && <span className="text-ink-muted">Client: “{c.reason}”</span>}
+              {c.decisionNote && <span>Note to the client: “{c.decisionNote}”</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 

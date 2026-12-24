@@ -245,6 +245,7 @@ export class MeService {
   async syncChecklist(userId: string, year: number): Promise<number> {
     const dossier = await this.repo.findDossier(userId, year);
     if (!dossier) return 0;
+    if (dossier.status === "cancelled") return (await this.repo.listChecklist(dossier.id)).length; // read-only
     const [persons, situations, rules, current] = await Promise.all([
       this.repo.listPersons(userId),
       this.repo.listSituations(dossier.id),
@@ -314,7 +315,8 @@ export class MeService {
     if (shown.length === 0 || shown.some((r) => !RECEIVED.includes(r.status))) {
       throw new ConflictError("Some documents are still missing");
     }
-    await this.repo.updateDossier(dossier.id, { status: "submitted", submittedAt: new Date() });
+    // It may have been cancelled in the meantime.
+    if (!(await this.repo.submitDossier(dossier.id))) throw new ConflictError("This dossier can't be submitted any more");
     await this.repo.log(userId, dossier.id, "dossier.submit");
     return { status: "submitted" as const };
   }

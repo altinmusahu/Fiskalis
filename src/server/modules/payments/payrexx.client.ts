@@ -11,7 +11,11 @@ const WRITE_TIMEOUT = 15_000;
 
 /** Carries a short code only: never the request, the response or the API secret. */
 export class PayrexxError extends ServiceUnavailableError {
-  constructor(public readonly reason: string) {
+  constructor(
+    public readonly reason: string,
+    /** Payrexx's own code, e.g. "not_refundable". */
+    public readonly detail: string | null = null,
+  ) {
     super("The payment service can't be reached right now. Please try again.");
   }
 }
@@ -29,7 +33,7 @@ const transactionSchema = z.object({
   originalTransactionUuid: z.union([z.string(), z.number()]).nullish(),
   payment: z.object({ brand: z.string().nullish() }).nullish(),
   // The API documents currencyAlpha3, the webhook currency.
-  invoice: z.object({ currencyAlpha3: z.string().nullish(), currency: z.string().nullish() }).nullish(),
+  invoice: z.object({ currencyAlpha3: z.string().nullish(), currency: z.string().nullish(), refundedAmount: z.number().int().nullish() }).nullish(),
 });
 
 export type PayrexxTransaction = {
@@ -43,7 +47,11 @@ export type PayrexxTransaction = {
   brand: string | null;
   /** Set on refunds: the payment they belong to. */
   originalUuid: string | null;
+  /** Centimes refunded so far, on a payment that was refunded. */
+  refundedCents: number | null;
 };
+
+const refundSchema = z.object({ uuid: z.string().nullish(), status: z.string() });
 
 export type NewGateway = {
   amountCents: number;
@@ -63,7 +71,13 @@ export interface PayrexxApi {
   gatewayStatus(id: string): Promise<string | null>;
   deleteGateway(id: string): Promise<void>;
   transaction(uuid: string): Promise<PayrexxTransaction>;
+  /** There is no idempotency key: never call it again after a timeout. */
+  refund(uuid: string, amountCents: number): Promise<{ uuid: string | null; status: string }>;
 }
+
+/** Payrexx clearly refused. Anything else (timeout, server error) may still have worked. */
+export const isRefusal = (err: unknown): err is PayrexxError =>
+  err instanceof PayrexxError && (err.reason === "rejected" || (/^http_4\d\d$/.test(err.reason) && err.reason !== "http_408"));
 
 export function payrexxClient(config: { instance: string; apiSecret: string }, request: typeof fetch = fetch): PayrexxApi {
   async function call(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<unknown> {
@@ -79,7 +93,11 @@ export function payrexxClient(config: { instance: string; apiSecret: string }, r
     } catch {
       throw new PayrexxError("network");
     }
-    if (!res.ok) throw new PayrexxError(`http_${res.status}`);
+    if (!res.ok) {
+      const error = (await res.json().catch(() => null)) as { reason?: unknown } | null;
+      const detail = typeof error?.reason === "string" && /^[a-z_]{1,40}$/.test(error.reason) ? error.reason : null;
+      throw new PayrexxError(`http_${res.status}`, detail);
+    }
     let json: { status?: unknown; data?: unknown };
     try {
       json = (await res.json()) as typeof json;
@@ -141,7 +159,12 @@ export function payrexxClient(config: { instance: string; apiSecret: string }, r
         time: t.time ?? null,
         brand: t.payment?.brand ?? null,
         originalUuid: t.originalTransactionUuid ? String(t.originalTransactionUuid) : null,
+        refundedCents: t.invoice?.refundedAmount == null ? null : Math.abs(t.invoice.refundedAmount),
       };
+    },
+    async refund(uuid, amountCents) {
+      const r = read(refundSchema, await call("POST", `/Transaction/uuid:${encodeURIComponent(uuid)}/refund/`, { amount: amountCents }));
+      return { uuid: r.uuid ?? null, status: r.status };
     },
   };
 }

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Checklist, SubmitCard } from "@/components/app/checklist";
+import { CancelDossier, CancelledDossier } from "@/components/app/cancel-dossier";
+import { cancellationDates } from "@/components/app/cancellation-dates";
 import { PhoneIcon } from "@/components/app/icons";
 import { Skeleton } from "@/components/app/ui";
 import { Avatar } from "@/components/home/ui";
@@ -10,6 +12,7 @@ import { cantonName, fmt, formatDate, relativeDay } from "@/i18n/format";
 import { requireOnboardedUser } from "@/server/auth/current-user";
 import { env } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
+import { cancellationsService } from "@/server/modules/cancellations";
 import { MeRepository, meService } from "@/server/modules/me";
 
 const STAGES = ["draft", "submitted", "in_progress", "completed"] as const;
@@ -38,7 +41,7 @@ async function Dossier({ locale }: { locale: Locale }) {
   const { user, overview } = await requireOnboardedUser(locale);
   const service = meService();
   const repo = new MeRepository(getDb());
-  const [t, checklist, messages, cantons] = await Promise.all([
+  const [t, checklist, messages, cantons, cancellation] = await Promise.all([
     getAppDictionary(locale),
     (async () => {
       await service.syncChecklist(user.id, overview.taxYear);
@@ -46,6 +49,7 @@ async function Dossier({ locale }: { locale: Locale }) {
     })(),
     overview.dossier ? repo.listMessages(overview.dossier.id) : Promise.resolve([]),
     repo.listCantons(),
+    cancellationsService().overview(user.id, overview.dossier!.id),
   ]);
   const dossier = overview.dossier!;
   const d = t.dossier;
@@ -53,6 +57,9 @@ async function Dossier({ locale }: { locale: Locale }) {
   const advisorName = overview.advisor?.name ?? d.advisorFallback;
   const lastAdvisorMessage = [...messages].reverse().find((m) => m.senderId !== user.id);
   const stage = STAGES.indexOf(dossier.status as (typeof STAGES)[number]);
+  const cancelled = dossier.status === "cancelled";
+  const cancelDates = cancellationDates(cancellation, locale);
+  const messagesPath = localizedPath(locale, "/messages");
   const firstName = overview.self?.firstName ?? "";
 
   return (
@@ -68,28 +75,32 @@ async function Dossier({ locale }: { locale: Locale }) {
       </header>
 
       {/* Progress banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-navy px-6 py-6 text-cream sm:px-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-          <p className="flex items-baseline gap-3">
-            {checklist.counts.todo > 0 ? (
-              <>
-                <span className="text-5xl font-bold">{checklist.counts.todo}</span>
-                <span className="max-w-[7rem] font-semibold leading-tight">{d.toGo}</span>
-              </>
-            ) : (
-              <span className="text-xl font-bold">{d.allIn}</span>
-            )}
-          </p>
-          <ol className="grid flex-1 grid-cols-4 gap-2 sm:max-w-xl">
-            {STAGES.map((s, i) => (
-              <li key={s} className="flex flex-col gap-1.5">
-                <span className={`h-1.5 rounded-full ${i <= stage ? "bg-orange" : "bg-white/20"}`} />
-                <span className={`text-[0.75rem] ${i === stage ? "font-semibold text-cream" : "text-cream/70"}`}>{t.dossierStatus[s]}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+      {cancelled ? (
+        <CancelledDossier data={cancellation} dates={cancelDates} t={t.cancel} onboardingPath={localizedPath(locale, "/onboarding")} messagesPath={messagesPath} />
+      ) : (
+        <section className="relative overflow-hidden rounded-3xl bg-navy px-6 py-6 text-cream sm:px-8">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+            <p className="flex items-baseline gap-3">
+              {checklist.counts.todo > 0 ? (
+                <>
+                  <span className="text-5xl font-bold">{checklist.counts.todo}</span>
+                  <span className="max-w-[7rem] font-semibold leading-tight">{d.toGo}</span>
+                </>
+              ) : (
+                <span className="text-xl font-bold">{d.allIn}</span>
+              )}
+            </p>
+            <ol className="grid flex-1 grid-cols-4 gap-2 sm:max-w-xl">
+              {STAGES.map((s, i) => (
+                <li key={s} className="flex flex-col gap-1.5">
+                  <span className={`h-1.5 rounded-full ${i <= stage ? "bg-orange" : "bg-white/20"}`} />
+                  <span className={`text-[0.75rem] ${i === stage ? "font-semibold text-cream" : "text-cream/70"}`}>{t.dossierStatus[s]}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Checklist items={checklist.items} t={t} maxMb={env().MAX_UPLOAD_SIZE_MB} editable={!["completed", "cancelled"].includes(dossier.status)} />
@@ -110,19 +121,23 @@ async function Dossier({ locale }: { locale: Locale }) {
             </p>
           </Link>
 
-          <SubmitCard
-            t={d}
-            done={checklist.counts.received}
-            total={checklist.counts.total}
-            status={dossier.status}
-            submittedAt={dossier.submittedAt ? formatDate(dossier.submittedAt, locale) : null}
-            advisorName={advisorName}
-          />
+          {!cancelled && (
+            <SubmitCard
+              t={d}
+              done={checklist.counts.received}
+              total={checklist.counts.total}
+              status={dossier.status}
+              submittedAt={dossier.submittedAt ? formatDate(dossier.submittedAt, locale) : null}
+              advisorName={advisorName}
+            />
+          )}
 
           <div className="flex items-start gap-3 rounded-3xl bg-yellow p-5">
             <PhoneIcon className="h-8 w-8 shrink-0" />
             <p className="text-[0.9rem]">{d.appCard}</p>
           </div>
+
+          <CancelDossier data={cancellation} dates={cancelDates} t={t.cancel} messagesPath={messagesPath} />
         </div>
       </div>
     </div>

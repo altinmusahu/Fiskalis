@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { Suspense, type ReactNode } from "react";
-import { CashIcon, FolderIcon, GridIcon, ListIcon, ShieldIcon, UsersIcon } from "@/components/admin/icons";
+import { CancelIcon, CashIcon, FolderIcon, GridIcon, ListIcon, ShieldIcon, UsersIcon } from "@/components/admin/icons";
 import { AdminNavLink, SignOutButton, ViewToggle } from "@/components/admin/shell";
 import { Initials } from "@/components/admin/ui";
 import { Logo } from "@/components/home/ui";
@@ -30,9 +30,10 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
 async function Sidebar() {
   const staff = await requireStaff();
   const viewer = await getViewer();
-  const badge = await adminService().sidebarBadge(viewer);
+  const badges = await adminService().sidebarBadges(viewer);
   const isAdmin = staff.role === "admin";
   const view = (await cookies()).get(STAFF_VIEW_COOKIE)?.value === "advisor" ? "advisor" : "admin";
+  const count = (n: number, title: string) => (n > 0 ? <span title={title} className="rounded-full bg-orange px-2 text-[0.75rem] font-bold text-navy">{n}</span> : undefined);
   const label = (t: string) => <p className="px-3.5 pb-1 pt-4 text-[0.7rem] font-bold uppercase tracking-wider text-ink-muted">{t}</p>;
 
   return (
@@ -44,14 +45,15 @@ async function Sidebar() {
           href="/dossiers"
           icon={<FolderIcon />}
           label="Dossiers"
-          badge={badge > 0 ? <span title="Submitted, waiting for you" className="rounded-full bg-orange px-2 text-[0.75rem] font-bold text-navy">{badge}</span> : undefined}
+          badge={count(badges.submitted, "Submitted, waiting for you")}
         />
+        <AdminNavLink href="/cancellations" icon={<CancelIcon />} label="Cancellations" badge={count(badges.cancellations, "Requests to decide")} />
         {isAdmin && (
           <>
             {label("Admin")}
             <AdminNavLink href="/clients" icon={<UsersIcon />} label="Clients & staff" />
             <AdminNavLink href="/rules" icon={<ListIcon />} label="Checklist rules" />
-            <AdminNavLink href="/pricing" icon={<CashIcon />} label="Pricing & payments" />
+            <AdminNavLink href="/pricing" icon={<CashIcon />} label="Pricing & payments" badge={count(badges.payments, "Payments that need attention")} />
             <AdminNavLink href="/audit" icon={<ShieldIcon />} label="Audit & security" />
           </>
         )}

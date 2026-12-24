@@ -84,7 +84,8 @@ export type PriceItemInput = z.infer<typeof priceItemsSchema>["items"][number];
 
 export const dossierPatchSchema = z
   .object({
-    status: z.enum(["draft", "submitted", "in_progress", "completed", "cancelled"]).optional(),
+    /** Cancelling has its own endpoint: it closes payments and answers the client. */
+    status: z.enum(["draft", "submitted", "in_progress", "completed"]).optional(),
     advisorId: z.uuid().nullable().optional(),
   })
   .strict();
@@ -117,6 +118,16 @@ export const paymentSchema = z.object({
   method: z.enum(["card", "twint", "invoice"]),
   providerReference: z.string().trim().max(200).optional(),
 });
+
+export const refundSchema = z.object({ amountChf: money, reason: z.string().trim().min(3).max(500) }).strict();
+
+/** The client reads the note. */
+const note = z.string().trim().min(3).max(1000);
+export const cancellationDecisionSchema = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("approve"), note, refund: z.object({ paymentId: z.uuid(), amountChf: money }).optional() }).strict(),
+  z.object({ decision: z.literal("decline"), note }).strict(),
+]);
+export type CancellationDecision = z.infer<typeof cancellationDecisionSchema>;
 
 export const userPatchSchema = z.object({ role: z.enum(["client", "advisor", "admin"]) });
 
