@@ -66,6 +66,9 @@ export const STATUS_LABEL: Record<string, string> = {
   paid: "Paid",
   failed: "Failed",
   refunded: "Refunded",
+  partially_refunded: "Partly refunded",
+  disputed: "Disputed",
+  charged_back: "Charged back",
 };
 
 export const RELATION: Record<string, string> = { self: "Client", spouse: "Spouse", registered_partner: "Partner", child: "Child", other_dependent: "Dependent" };

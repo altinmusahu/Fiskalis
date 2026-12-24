@@ -2,6 +2,9 @@ import "server-only";
 import { revokeAllSessions } from "@/server/auth/session";
 import { withTransaction, type DbExecutor } from "@/server/db/client";
 import { dossiers, SITUATION_CODES, type ChecklistCondition } from "@/server/db/schema";
+import { fromCents, sumLines, toCents } from "@/lib/money";
+import { locksPrice } from "@/lib/payment-status";
+import { COMPANY } from "@/lib/company";
 import { dossierPrice } from "@/lib/pricing";
 import { findPgError } from "@/server/lib/db-errors";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/server/lib/errors";
@@ -10,8 +13,10 @@ import { requiredItems } from "@/server/modules/me/checklist";
 import { documentLabel, selectableTaxYears } from "@/server/modules/me/labels";
 import type { MeService } from "@/server/modules/me/me.service";
 import { enqueueNotification } from "@/server/modules/notifications/notifications.repository";
+import { nextReceiptNumber, paymentsService } from "@/server/modules/payments";
 import type { Storage } from "@/server/storage/storage";
 import { AdminRepository, type DossierFilters, type Scope } from "./admin.repository";
+import type { PriceItemInput, PricePlanInput } from "./admin.validation";
 import { audit } from "./audit";
 import { toCsv } from "./csv";
 
@@ -22,6 +27,10 @@ type DossierStatus = (typeof dossiers.$inferSelect)["status"];
 type Rule = { cantonCode: string | null; condition: ChecklistCondition };
 
 const PAGE_SIZE = 50;
+
+/** Discounts are stored as negative amounts, however staff typed them. */
+const signedPrice = (kind: string, amount: string) => fromCents(kind === "discount" ? -Math.abs(toCents(amount)) : toCents(amount));
+
 const scopeOf = (v: Viewer): Scope => ({ viewerId: v.id, ownOnly: v.ownOnly });
 const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`;
 
@@ -167,7 +176,7 @@ export class AdminService {
 
   async dossier(v: Viewer, id: string, tab: string) {
     const d = await this.requireDossier(v, id);
-    const [persons, situations, items, pages, messages, signatures, payments, plans, staff, types] = await Promise.all([
+    const [persons, situations, items, pages, messages, signatures, payments, priceItems, plans, staff, types] = await Promise.all([
       this.repo.listPersons(d.dossier.clientId),
       this.repo.listSituations(id),
       this.repo.checklist(id),
@@ -175,6 +184,7 @@ export class AdminService {
       this.repo.messages(id),
       this.repo.signatures(id),
       this.repo.dossierPayments(id),
+      this.repo.priceItems(id),
       this.repo.pricePlans(),
       this.repo.staffOptions(),
       this.repo.documentTypes(),
@@ -218,6 +228,7 @@ export class AdminService {
       messages,
       signatures,
       payments,
+      priceItems,
       plans: plans.map((p) => p.plan),
       /** What the client sees before paying (same rules as the client app). */
       price: dossierPrice({
@@ -233,7 +244,7 @@ export class AdminService {
     };
   }
 
-  async updateDossier(v: Viewer, id: string, patch: { status?: DossierStatus; advisorId?: string | null; pricePlanId?: string | null; agreedPriceChf?: string | null }) {
+  async updateDossier(v: Viewer, id: string, patch: { status?: DossierStatus; advisorId?: string | null }) {
     return withTransaction(async tx => {
       const repo = new AdminRepository(tx);
       const d = await repo.findDossier(id, scopeOf(v), true);
@@ -252,16 +263,6 @@ export class AdminService {
         data.advisorId = patch.advisorId;
         changes.push(["dossier.advisor_changed", `${d.advisorName ?? "Unassigned"} → ${to ? (to.name ?? to.email) : "Unassigned"}`]);
       }
-      if (patch.pricePlanId !== undefined && patch.pricePlanId !== d.dossier.pricePlanId) {
-        const plan = patch.pricePlanId ? await repo.findPricePlan(patch.pricePlanId) : null;
-        if (patch.pricePlanId && !plan) throw new ValidationError("Unknown price plan");
-        data.pricePlanId = patch.pricePlanId;
-        changes.push(["dossier.price_plan_changed", plan ? plan.nameEn : "No plan"]);
-      }
-      if (patch.agreedPriceChf !== undefined && patch.agreedPriceChf !== d.dossier.agreedPriceChf) {
-        data.agreedPriceChf = patch.agreedPriceChf;
-        changes.push(["dossier.price_changed", `${d.dossier.agreedPriceChf ?? "—"} → ${patch.agreedPriceChf ?? "—"} CHF`]);
-      }
       if (changes.length === 0) return { changed: 0 };
       await repo.updateDossier(id, data);
       if (data.status === "completed") {
@@ -269,6 +270,38 @@ export class AdminService {
       }
       for (const [action, detail] of changes) await this.log(v, action, id, detail, tx);
       return { changed: changes.length };
+    });
+  }
+
+  /** Replaces the price lines and the agreed total. No lines = the price is no longer agreed. */
+  async savePrice(v: Viewer, id: string, input: PriceItemInput[]) {
+    return withTransaction(async (tx) => {
+      const repo = new AdminRepository(tx);
+      // The dossier lock also keeps a payment from being created meanwhile.
+      const d = await repo.findDossier(id, scopeOf(v), true);
+      if (!d) throw new NotFoundError("Dossier");
+      if (d.dossier.status === "cancelled") throw new ConflictError("This dossier is cancelled");
+      const payments = await repo.dossierPayments(id);
+      if (payments.some((p) => p.status === "pending")) throw new ConflictError("A payment is open. Cancel it before you change the price.");
+      if (payments.some((p) => locksPrice(p.status))) throw new ConflictError("This dossier is already paid. The price can't change any more.");
+
+      const items = input.map((i, position) => ({
+        dossierId: id,
+        pricePlanId: i.pricePlanId ?? null,
+        kind: i.kind,
+        label: i.label,
+        quantity: i.quantity,
+        unitPriceChf: signedPrice(i.kind, i.unitPriceChf),
+        position,
+      }));
+      const total = items.length ? sumLines(items) : null;
+      if (total !== null && total < 0) throw new ValidationError("The total can't be negative");
+      const agreedPriceChf = total === null ? null : fromCents(total);
+
+      await repo.replacePriceItems(id, items);
+      await repo.updateDossier(id, { agreedPriceChf, pricePlanId: items.find((i) => i.kind === "base")?.pricePlanId ?? null });
+      await this.log(v, "dossier.price_changed", id, `${d.dossier.agreedPriceChf ?? "—"} → ${agreedPriceChf ?? "—"} CHF · ${items.length} line${items.length === 1 ? "" : "s"}`, tx);
+      return { agreedPriceChf };
     });
   }
 
@@ -364,20 +397,51 @@ export class AdminService {
 
   async recordPayment(v: Viewer, dossierId: string, input: { amountChf: string; method: "card" | "twint" | "invoice"; providerReference?: string }) {
     this.requireAdmin(v);
-    await this.requireDossier(v, dossierId);
-    const p = await this.repo.insertPayment({ dossierId, amountChf: input.amountChf, method: input.method, providerReference: input.providerReference || null, provider: "manual", status: "paid", paidAt: new Date() });
-    await this.log(v, "payment.paid", dossierId, `${input.amountChf} CHF · ${input.method.toUpperCase()} (recorded by staff)`);
-    return { id: p.id };
+    return withTransaction(async (tx) => {
+      const repo = new AdminRepository(tx);
+      const d = await repo.findDossier(dossierId, scopeOf(v), true);
+      if (!d) throw new NotFoundError("Dossier");
+      if ((await repo.dossierPayments(dossierId)).some((x) => x.status === "pending")) {
+        throw new ConflictError("An online payment is open. Cancel it before you record another payment.");
+      }
+      // The agreed lines, if this pays exactly that price; otherwise one line for the amount received.
+      const lines = (await repo.priceItems(dossierId)).map(({ kind, label, quantity, unitPriceChf }) => ({ kind, label, quantity, unitPriceChf }));
+      const itemsSnapshot = lines.length && sumLines(lines) === toCents(input.amountChf)
+        ? lines
+        : [{ kind: "base" as const, label: `Fiskalis ${d.dossier.taxYear}`, quantity: 1, unitPriceChf: fromCents(toCents(input.amountChf)) }];
+      const p = await repo.insertPayment({ dossierId, itemsSnapshot, receiptNumber: await nextReceiptNumber(tx), amountChf: input.amountChf, method: input.method, providerReference: input.providerReference || null, provider: "manual", status: "paid", paidAt: new Date() });
+      await this.log(v, "payment.paid", dossierId, `${input.amountChf} CHF · ${input.method.toUpperCase()} (recorded by staff)`, tx);
+      return { id: p.id };
+    });
+  }
+
+  /** Closes an open online payment, e.g. to change the price. The dossier isn't affected. */
+  async cancelPayment(v: Viewer, paymentId: string) {
+    if (!(await this.repo.findPayment(paymentId, scopeOf(v)))) throw new NotFoundError("Payment");
+    const { status } = await paymentsService().cancelAttempt(paymentId, { id: v.id, ip: v.ip });
+    if (status !== "cancelled") throw new ConflictError(`This payment is already closed (${status.replace("_", " ")})`);
+    return { status };
   }
 
   async refundPayment(v: Viewer, paymentId: string) {
     this.requireAdmin(v);
-    const row = await this.repo.findPayment(paymentId, scopeOf(v));
-    if (!row) throw new NotFoundError("Payment");
-    if (row.payment.status !== "paid") throw new ConflictError("Only paid payments can be refunded");
-    await this.repo.updatePayment(paymentId, { status: "refunded" });
-    await this.log(v, "payment.refunded", row.dossierId, `${row.payment.amountChf} CHF · ${row.payment.method.toUpperCase()}`);
-    return { ok: true };
+    return withTransaction(async (tx) => {
+      const repo = new AdminRepository(tx);
+      const row = await repo.findPayment(paymentId, scopeOf(v), true);
+      if (!row) throw new NotFoundError("Payment");
+      const { payment } = row;
+      // Online payments are refunded through the provider, never by hand.
+      if (payment.provider === "payrexx") throw new ConflictError("Refund this payment through Payrexx");
+      if (payment.status !== "paid") throw new ConflictError("Only paid payments can be refunded");
+      const returned = (await repo.paymentRefunds(paymentId)).filter((r) => r.status !== "failed").reduce((sum, r) => sum + toCents(r.amountChf), 0);
+      const amount = toCents(payment.amountChf) - returned;
+      if (amount > 0) {
+        await repo.insertRefund({ paymentId, amountChf: fromCents(amount), status: "succeeded", reason: "Refunded outside the app", initiatedBy: v.id, completedAt: new Date() });
+      }
+      await repo.updatePayment(paymentId, { status: "refunded" });
+      await this.log(v, "payment.refunded", row.dossierId, `${fromCents(amount)} CHF · ${payment.method?.toUpperCase() ?? "—"}`, tx);
+      return { ok: true };
+    });
   }
 
   // ── Clients & staff ────────────────────────────────────────────────────────
@@ -448,7 +512,7 @@ export class AdminService {
       await this.repo.deleteUser(userId);
     } catch (err) {
       if (findPgError(err)?.code === "23503") {
-        throw new ConflictError("This account has payments or signature records, which must be kept. It can't be deleted.");
+        throw new ConflictError(`This account has payments or signature records, which must be kept, so it can't be deleted. Contact support: ${COMPANY.email}`);
       }
       throw err;
     }
@@ -575,22 +639,25 @@ export class AdminService {
     return { plans, payments };
   }
 
-  async savePricePlan(v: Viewer, id: string, input: { nameFr: string; nameEn: string; priceChf: string; isActive: boolean }) {
+  async savePricePlan(v: Viewer, id: string, data: PricePlanInput) {
     this.requireAdmin(v);
     const plan = await this.repo.findPricePlan(id);
     if (!plan) throw new NotFoundError("Price plan");
+    const input = { ...data, priceChf: signedPrice(data.kind, data.priceChf) };
     await this.repo.updatePricePlan(id, input);
     const what = [
       plan.priceChf !== input.priceChf ? `price ${plan.priceChf} → ${input.priceChf}` : null,
       plan.isActive !== input.isActive ? (input.isActive ? "activated" : "deactivated") : null,
-      plan.nameEn !== input.nameEn || plan.nameFr !== input.nameFr ? "renamed" : null,
+      (["nameEn", "nameFr", "nameDe", "nameIt"] as const).some((k) => plan[k] !== (input[k] ?? null)) ? "renamed" : null,
+      plan.kind !== input.kind ? `${plan.kind} → ${input.kind}` : null,
     ].filter(Boolean);
     await this.log(v, "price_plan.saved", null, `${plan.code}${what.length ? ` · ${what.join(", ")}` : ""}`);
     return { ok: true };
   }
 
-  async createPricePlan(v: Viewer, input: { code: string; nameFr: string; nameEn: string; priceChf: string; isActive: boolean }) {
+  async createPricePlan(v: Viewer, data: PricePlanInput & { code: string }) {
     this.requireAdmin(v);
+    const input = { ...data, priceChf: signedPrice(data.kind, data.priceChf) };
     const p = await this.repo.createPricePlan(input);
     await this.log(v, "price_plan.created", null, `${input.code} · ${input.priceChf} CHF`);
     return { id: p.id };

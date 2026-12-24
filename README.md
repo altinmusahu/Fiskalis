@@ -101,7 +101,7 @@ Clients can do everything on the web as well as in the mobile app — same accou
 | `/dossier` | The checklist, grouped by person. Upload per item, or drag files from the computer and pick the item. Several files = the pages of one document. Submit to the advisor once everything is in. |
 | `/files` | Everything sent, by tax year: view, download, delete or replace. |
 | `/messages` | Conversation with the advisor (refreshes every 20 s). |
-| `/sign` | Signature requests and payment. |
+| `/sign` | Signature requests and payment (card or TWINT, through Payrexx). |
 | `/account` | Sign-in e-mail, optional mobile number, language, household, consents, signed-in devices, data export. |
 
 All pages exist in the four languages (`/fr/dossier`, …). Texts: [src/i18n/app/](src/i18n/app/).
@@ -112,7 +112,7 @@ All pages exist in the four languages (`/fr/dossier`, …). Texts: [src/i18n/app
 - Server code: [src/server/auth/](src/server/auth/) (codes, sessions, e-mail) and [src/server/modules/me/](src/server/modules/me/) (onboarding, checklist engine, uploads, messages, account). Every query there is scoped to the signed-in user.
 - The old resource and file endpoints (`/api/users`, `/api/files`, …) are **admin only**, and only on the admin host with a staff session (see below).
 
-**Not connected yet** (see the brief's "À décider"): the **e-signature** and **payment** providers, merging pages into one PDF and virus scanning (`scan_status` stays `pending`), and account deletion by the client (an admin can delete accounts in the admin panel).
+**Not connected yet** (see the brief's "À décider"): the **e-signature** provider, merging pages into one PDF and virus scanning (`scan_status` stays `pending`), and account deletion by the client (an admin can delete accounts in the admin panel).
 
 > **E-mail sending:** without `RESEND_API_KEY`, development prints the code in the server console and production answers 503. `RESEND_FROM` defaults to Resend's test sender `onboarding@resend.dev`, which only delivers to the e-mail of your Resend account — verify your domain in Resend and set `RESEND_FROM` before going live.
 

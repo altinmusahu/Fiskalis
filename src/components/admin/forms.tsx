@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/components/app/api";
@@ -8,7 +9,7 @@ import { btn, errorText } from "./actions";
 export const input = "min-h-11 w-full rounded-xl border border-navy/15 bg-white px-3 text-[0.95rem] outline-none focus:border-navy focus:ring-2 focus:ring-navy/10";
 export const labelCls = "text-[0.75rem] font-bold uppercase tracking-wider text-ink-muted";
 
-function useSubmit() {
+export function useSubmit() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function Feedback({ error, done }: { error: string | null; done?: string 
   return null;
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className={labelCls}>{label}</span>
@@ -116,18 +117,15 @@ export function NewDossierForm({ clients, staff, cantons, years }: {
 
 // ── Dossier header (status, advisor, plan, price) ───────────────────────────
 
-export function DossierControls({ id, status, advisorId, pricePlanId, agreedPriceChf, plans, staff, canAssign }: {
+export function DossierControls({ id, status, advisorId, price, staff, canAssign }: {
   id: string;
   status: string;
   advisorId: string | null;
-  pricePlanId: string | null;
-  agreedPriceChf: string | null;
-  plans: { id: string; nameEn: string; priceChf: string; isActive: boolean }[];
+  price: { total: string; agreed: boolean };
   staff: { id: string; name: string | null; email: string | null }[];
   canAssign: boolean;
 }) {
   const { busy, error, run } = useSubmit();
-  const [price, setPrice] = useState(agreedPriceChf ?? "");
   const patch = (json: Record<string, unknown>) => run(() => api(`/api/admin/dossiers/${id}`, { method: "PATCH", json }));
   const statusTone: Record<string, string> = { draft: "bg-[#fff1cf]", submitted: "bg-[#fde0d8]", in_progress: "bg-[#e3e8f3]", completed: "bg-green-soft", cancelled: "bg-[#ece7df]" };
   const sel = "min-h-11 rounded-xl border border-navy/15 px-3 text-[0.9rem] font-semibold disabled:opacity-60";
@@ -144,24 +142,12 @@ export function DossierControls({ id, status, advisorId, pricePlanId, agreedPric
           {staff.map((s) => <option key={s.id} value={s.id}>{s.name ?? s.email}</option>)}
         </select>
       </Field>
-      <Field label="Price plan">
-        <select disabled={busy} value={pricePlanId ?? ""} onChange={(e) => patch({ pricePlanId: e.target.value || null })} className={`${sel} bg-white`}>
-          <option value="">No plan</option>
-          {plans.filter((p) => p.isActive || p.id === pricePlanId).map((p) => <option key={p.id} value={p.id}>{p.nameEn} · {p.priceChf}</option>)}
-        </select>
-      </Field>
-      <Field label="Agreed price (CHF)">
-        <input
-          value={price}
-          disabled={busy}
-          inputMode="decimal"
-          placeholder={plans.find((p) => p.id === pricePlanId)?.priceChf ?? "—"}
-          onChange={(e) => setPrice(e.target.value)}
-          onBlur={() => { if (price !== (agreedPriceChf ?? "")) patch({ agreedPriceChf: price.trim() || null }); }}
-          onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-          className={`${sel} w-32 bg-white`}
-        />
-      </Field>
+      <div className="flex flex-col gap-1.5">
+        <span className={labelCls}>{price.agreed ? "Agreed price" : "Price (not agreed)"}</span>
+        <Link href={`/dossiers/${id}?tab=payments`} className={`${sel} inline-flex items-center bg-white hover:border-navy`}>
+          {price.total} CHF
+        </Link>
+      </div>
       <Feedback error={error} />
     </div>
   );
@@ -381,17 +367,27 @@ export function AddStaffForm() {
 
 // ── Price plans ─────────────────────────────────────────────────────────────
 
-export function PricePlanRow({ plan, dossiers }: { plan: { id: string; code: string; nameFr: string; nameEn: string; priceChf: string; isActive: boolean }; dossiers: number }) {
+export type PriceKind = "base" | "addon" | "discount" | "adjustment";
+export const PRICE_KINDS: [PriceKind, string][] = [["base", "Base"], ["addon", "Add-on"], ["discount", "Discount"], ["adjustment", "Adjustment"]];
+
+export function PricePlanRow({ plan, dossiers }: { plan: { id: string; code: string; nameFr: string; nameEn: string; nameDe: string | null; nameIt: string | null; kind: PriceKind; priceChf: string; isActive: boolean }; dossiers: number }) {
   const { busy, error, run } = useSubmit();
   const [v, setV] = useState(plan);
-  const dirty = v.nameFr !== plan.nameFr || v.nameEn !== plan.nameEn || v.priceChf !== plan.priceChf;
-  const save = (next = v) => run(() => api(`/api/admin/price-plans/${plan.id}`, { method: "PUT", json: { nameFr: next.nameFr, nameEn: next.nameEn, priceChf: next.priceChf, isActive: next.isActive } }));
+  const dirty = v.nameFr !== plan.nameFr || v.nameEn !== plan.nameEn || (v.nameDe ?? "") !== (plan.nameDe ?? "") || (v.nameIt ?? "") !== (plan.nameIt ?? "") || v.kind !== plan.kind || v.priceChf !== plan.priceChf;
+  const save = (next = v) => run(() => api(`/api/admin/price-plans/${plan.id}`, { method: "PUT", json: { nameFr: next.nameFr, nameEn: next.nameEn, nameDe: next.nameDe, nameIt: next.nameIt, kind: next.kind, priceChf: next.priceChf, isActive: next.isActive } }));
   const cell = "min-h-10 w-full rounded-lg border border-transparent bg-transparent px-2 hover:border-navy/15 focus:border-navy focus:bg-white outline-none";
   return (
     <tr className="border-b border-navy/5 last:border-0">
       <td className="px-3 py-2 font-mono text-[0.85rem]">{plan.code}</td>
       <td className="px-1 py-2"><input aria-label="Name in French" value={v.nameFr} onChange={(e) => setV({ ...v, nameFr: e.target.value })} className={cell} /></td>
       <td className="px-1 py-2"><input aria-label="Name in English" value={v.nameEn} onChange={(e) => setV({ ...v, nameEn: e.target.value })} className={cell} /></td>
+      <td className="px-1 py-2"><input aria-label="Name in German" value={v.nameDe ?? ""} onChange={(e) => setV({ ...v, nameDe: e.target.value })} className={cell} /></td>
+      <td className="px-1 py-2"><input aria-label="Name in Italian" value={v.nameIt ?? ""} onChange={(e) => setV({ ...v, nameIt: e.target.value })} className={cell} /></td>
+      <td className="px-1 py-2">
+        <select aria-label="Type" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as PriceKind })} className={cell}>
+          {PRICE_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </td>
       <td className="px-1 py-2"><input aria-label="Price in CHF" value={v.priceChf} inputMode="decimal" onChange={(e) => setV({ ...v, priceChf: e.target.value })} className={`${cell} w-28 font-bold`} /></td>
       <td className="px-3 py-2 tabular-nums">{dossiers}</td>
       <td className="px-3 py-2">
@@ -424,13 +420,18 @@ export function NewPricePlanForm() {
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        run(() => api("/api/admin/price-plans", { method: "POST", json: { code: f.get("code"), nameFr: f.get("nameFr"), nameEn: f.get("nameEn"), priceChf: f.get("price"), isActive: true } })).then(() => setOpen(false));
+        run(() => api("/api/admin/price-plans", { method: "POST", json: { code: f.get("code"), nameFr: f.get("nameFr"), nameEn: f.get("nameEn"), nameDe: f.get("nameDe"), nameIt: f.get("nameIt"), kind: f.get("kind"), priceChf: f.get("price"), isActive: true } })).then(() => setOpen(false));
       }}
       className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow-sm"
     >
       <Field label="Code"><input name="code" required pattern="[a-z][a-z0-9_]{1,39}" placeholder="couple_kids" className={`${input} w-40 font-mono`} /></Field>
       <Field label="Name · French"><input name="nameFr" required className={`${input} w-48`} /></Field>
       <Field label="Name · English"><input name="nameEn" required className={`${input} w-48`} /></Field>
+      <Field label="Name · German"><input name="nameDe" className={`${input} w-48`} /></Field>
+      <Field label="Name · Italian"><input name="nameIt" className={`${input} w-48`} /></Field>
+      <Field label="Type">
+        <select name="kind" className={`${input} w-36`}>{PRICE_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      </Field>
       <Field label="Price (CHF)"><input name="price" required inputMode="decimal" className={`${input} w-28`} /></Field>
       <button disabled={busy} className={`min-h-11 rounded-xl px-5 font-semibold ${btn.primary} disabled:opacity-50`}>Create</button>
       <button type="button" onClick={() => setOpen(false)} className="min-h-11 text-[0.9rem] font-semibold underline">Cancel</button>

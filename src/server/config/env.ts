@@ -6,6 +6,9 @@ import { z } from "zod";
  * Validation is lazy so `next build` doesn't fail when runtime secrets
  * (e.g. Railway variables) aren't present at build time.
  */
+/** `NAME=` in an env file counts as not set. */
+const optionalText = z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().min(1).optional());
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
@@ -43,6 +46,17 @@ const envSchema = z.object({
   ADMIN_HOST: z.string().optional(),
   /** Optional: comma-separated IP addresses allowed to open the admin panel. */
   ADMIN_IP_ALLOWLIST: z.string().optional(),
+
+  // Payments (Payrexx). All three or none: without them online payment is off.
+  PAYREXX_INSTANCE: optionalText,
+  PAYREXX_API_SECRET: optionalText,
+  PAYREXX_WEBHOOK_SECRET: optionalText,
+  /** Payments made in the other mode are never accepted. */
+  PAYREXX_MODE: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["test", "live"]).default("test")),
+}).superRefine((e, ctx) => {
+  const keys = ["PAYREXX_INSTANCE", "PAYREXX_API_SECRET", "PAYREXX_WEBHOOK_SECRET"] as const;
+  if (keys.every((k) => !e[k])) return;
+  for (const k of keys) if (!e[k]) ctx.addIssue({ code: "custom", path: [k], message: "Set all PAYREXX_ variables, or none" });
 });
 
 export type Env = z.infer<typeof envSchema>;

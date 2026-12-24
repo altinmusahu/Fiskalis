@@ -1,6 +1,7 @@
 import "server-only";
 import { aliasedTable, and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "@/server/db/client";
+import { PAID_STATUSES } from "@/lib/payment-status";
 import {
   accessLogs,
   cantons,
@@ -10,18 +11,21 @@ import {
   documentRules,
   documents,
   documentTypes,
+  dossierPriceItems,
   dossiers,
   files,
   messages,
   payments,
   persons,
   pricePlans,
+  refunds,
   signatureRequests,
   situations,
   userSessions,
   users,
   type ChecklistCondition,
   type NewDossier,
+  type NewDossierPriceItem,
   type NewPricePlan,
 } from "@/server/db/schema";
 
@@ -205,7 +209,7 @@ export class AdminRepository {
         advisorName: advisorNameSql,
         total: sql<number>`(select count(*)::int from ${checklistItems} where ${checklistItems.dossierId} = ${dossiers.id} and ${shown})`,
         received: sql<number>`(select count(*)::int from ${checklistItems} where ${checklistItems.dossierId} = ${dossiers.id} and ${checklistItems.status} in ('sent', 'validated'))`,
-        paid: sql<boolean>`exists(select 1 from ${payments} where ${payments.dossierId} = ${dossiers.id} and ${payments.status} = 'paid')`,
+        paid: sql<boolean>`exists(select 1 from ${payments} where ${payments.dossierId} = ${dossiers.id} and ${inArray(payments.status, [...PAID_STATUSES])})`,
       })
       .from(dossiers)
       .innerJoin(cantons, eq(cantons.id, dossiers.cantonId))
@@ -410,19 +414,37 @@ export class AdminRepository {
     return this.db.select().from(payments).where(eq(payments.dossierId, dossierId)).orderBy(desc(payments.createdAt));
   }
 
+  priceItems(dossierId: string) {
+    return this.db.select().from(dossierPriceItems).where(eq(dossierPriceItems.dossierId, dossierId)).orderBy(asc(dossierPriceItems.position));
+  }
+
+  async replacePriceItems(dossierId: string, rows: NewDossierPriceItem[]) {
+    await this.db.delete(dossierPriceItems).where(eq(dossierPriceItems.dossierId, dossierId));
+    if (rows.length) await this.db.insert(dossierPriceItems).values(rows);
+  }
+
   async insertPayment(data: typeof payments.$inferInsert) {
     const [row] = await this.db.insert(payments).values(data).returning();
     return row;
   }
 
-  async findPayment(id: string, scope: Scope) {
-    const [row] = await this.db
+  async findPayment(id: string, scope: Scope, lock = false) {
+    const query = this.db
       .select({ payment: payments, dossierId: dossiers.id })
       .from(payments)
       .innerJoin(dossiers, eq(dossiers.id, payments.dossierId))
       .where(and(eq(payments.id, id), this.scoped(scope)))
       .limit(1);
+    const [row] = await (lock ? query.for("update", { of: payments }) : query);
     return row;
+  }
+
+  paymentRefunds(paymentId: string) {
+    return this.db.select().from(refunds).where(eq(refunds.paymentId, paymentId));
+  }
+
+  insertRefund(data: typeof refunds.$inferInsert) {
+    return this.db.insert(refunds).values(data);
   }
 
   updatePayment(id: string, data: Partial<typeof payments.$inferInsert>) {
@@ -443,8 +465,8 @@ export class AdminRepository {
         role: users.role,
         lastLoginAt: users.lastLoginAt,
         totpEnabledAt: users.totpEnabledAt,
-        latestYear: sql<number | null>`(select d.tax_year from dossiers d where d.client_id = "users"."id" order by d.tax_year desc limit 1)`,
-        latestStatus: sql<string | null>`(select d.status::text from dossiers d where d.client_id = "users"."id" order by d.tax_year desc limit 1)`,
+        latestYear: sql<number | null>`(select d.tax_year from dossiers d where d.client_id = "users"."id" order by d.tax_year desc, (d.status = 'cancelled'), d.created_at desc limit 1)`,
+        latestStatus: sql<string | null>`(select d.status::text from dossiers d where d.client_id = "users"."id" order by d.tax_year desc, (d.status = 'cancelled'), d.created_at desc limit 1)`,
       })
       .from(users)
       .where(and(eq(users.role, role), like ? or(ilike(users.name, like), ilike(users.email, like), ilike(users.phone, like)) : undefined))

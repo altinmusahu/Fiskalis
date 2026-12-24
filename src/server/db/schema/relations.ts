@@ -1,13 +1,15 @@
 import { relations } from "drizzle-orm";
 import { consents, userSessions } from "./auth";
+import { cancellationRequests } from "./cancellations";
 import { cantons } from "./cantons";
 import { checklistItems, documentRules, documentTypes } from "./checklist";
 import { documentPages, documents } from "./documents";
 import { dossiers, situations } from "./dossiers";
 import { files } from "./files";
 import { accessLogs, messages } from "./messages";
-import { payments } from "./payments";
+import { paymentEvents, payments, refunds } from "./payments";
 import { persons } from "./persons";
+import { dossierPriceItems } from "./price-items";
 import { pricePlans } from "./price-plans";
 import { signatureRequests } from "./signatures";
 import { users } from "./users";
@@ -66,7 +68,9 @@ export const dossiersRelations = relations(dossiers, ({ one, many }) => ({
   checklistItems: many(checklistItems),
   messages: many(messages),
   accessLogs: many(accessLogs),
+  priceItems: many(dossierPriceItems),
   payments: many(payments),
+  cancellationRequests: many(cancellationRequests),
   signatureRequests: many(signatureRequests),
 }));
 
@@ -130,8 +134,27 @@ export const accessLogsRelations = relations(accessLogs, ({ one }) => ({
   dossier: one(dossiers, { fields: [accessLogs.dossierId], references: [dossiers.id] }),
 }));
 
-export const paymentsRelations = relations(payments, ({ one }) => ({
+export const paymentsRelations = relations(payments, ({ one, many }) => ({
   dossier: one(dossiers, { fields: [payments.dossierId], references: [dossiers.id] }),
+  refunds: many(refunds),
+  events: many(paymentEvents),
+}));
+
+export const refundsRelations = relations(refunds, ({ one }) => ({
+  payment: one(payments, { fields: [refunds.paymentId], references: [payments.id] }),
+}));
+
+export const paymentEventsRelations = relations(paymentEvents, ({ one }) => ({
+  payment: one(payments, { fields: [paymentEvents.paymentId], references: [payments.id] }),
+}));
+
+export const dossierPriceItemsRelations = relations(dossierPriceItems, ({ one }) => ({
+  dossier: one(dossiers, { fields: [dossierPriceItems.dossierId], references: [dossiers.id] }),
+  pricePlan: one(pricePlans, { fields: [dossierPriceItems.pricePlanId], references: [pricePlans.id] }),
+}));
+
+export const cancellationRequestsRelations = relations(cancellationRequests, ({ one }) => ({
+  dossier: one(dossiers, { fields: [cancellationRequests.dossierId], references: [dossiers.id] }),
 }));
 
 export const signatureRequestsRelations = relations(signatureRequests, ({ one }) => ({

@@ -103,17 +103,19 @@ export function quoteForHousehold({ civilStatus, persons, situations }: Househol
 }
 
 /**
- * The price a client sees before paying. A price set by staff wins: first the
- * dossier's agreed price, then its price plan; otherwise the tariff quote.
+ * The price a client sees before paying. Only an agreed price (saved by staff,
+ * line by line) can be paid. Before that: the dossier's price plan as an
+ * estimate, otherwise the tariff quote.
  */
 export type DossierPrice =
   | { source: "agreed"; total: number }
+  | { source: "plan"; total: number }
   | ({ source: "quote" } & Quote);
 
 export function dossierPrice(
   d: HouseholdFacts & { agreedPriceChf: string | null; planPriceChf: string | null },
 ): DossierPrice {
-  const fixed = d.agreedPriceChf ?? d.planPriceChf;
-  if (fixed != null) return { source: "agreed", total: Number(fixed) };
+  if (d.agreedPriceChf != null) return { source: "agreed", total: Number(d.agreedPriceChf) };
+  if (d.planPriceChf != null) return { source: "plan", total: Number(d.planPriceChf) };
   return { source: "quote", ...quoteForHousehold(d) };
 }

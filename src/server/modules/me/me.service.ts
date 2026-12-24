@@ -82,7 +82,10 @@ export class MeService {
   /** Years for the switcher: existing dossiers plus the years a new one can be opened for. */
   async taxYears(userId: string, active: number) {
     // Dossiers before the first Fiskalis year (old test data) can't be selected, so they aren't listed.
-    const dossiers = (await this.repo.listDossiers(userId)).filter((d) => d.taxYear >= FIRST_TAX_YEAR);
+    // One entry per year: the active dossier comes first (see listDossiers).
+    const dossiers = (await this.repo.listDossiers(userId)).filter(
+      (d, i, all) => d.taxYear >= FIRST_TAX_YEAR && all.findIndex((x) => x.taxYear === d.taxYear) === i,
+    );
     const taken = new Set(dossiers.map((d) => d.taxYear));
     return {
       active,
@@ -349,9 +352,8 @@ export class MeService {
   async signAndPay(userId: string, year: number) {
     const dossier = await this.repo.findDossier(userId, year);
     if (!dossier) return null;
-    const [signatures, payments, plan, persons, situations] = await Promise.all([
+    const [signatures, plan, persons, situations] = await Promise.all([
       this.repo.listSignatureRequests(dossier.id),
-      this.repo.listPayments(dossier.id),
       dossier.pricePlanId ? this.repo.findPricePlan(dossier.pricePlanId) : undefined,
       this.repo.listPersons(userId),
       this.repo.listSituations(dossier.id),
@@ -359,7 +361,6 @@ export class MeService {
     return {
       dossierStatus: dossier.status,
       signatures,
-      payments,
       price: dossierPrice({ agreedPriceChf: dossier.agreedPriceChf, planPriceChf: plan?.priceChf ?? null, civilStatus: dossier.civilStatus, persons, situations }),
     };
   }

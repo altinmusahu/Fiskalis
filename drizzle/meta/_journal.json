@@ -64,6 +64,27 @@
       "when": 1794081544352,
       "tag": "0008_admin_panel",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798066896181,
+      "tag": "0009_adopt_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798066931275,
+      "tag": "0010_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798066931506,
+      "tag": "0011_payments_backfill",
+      "breakpoints": true
     }
   ]
 }

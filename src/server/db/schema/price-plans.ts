@@ -1,9 +1,11 @@
 import { boolean, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { baseColumns, money } from "./_columns";
+import { priceItemKind } from "./enums";
 
 /**
- * Optional fixed-price plans a staff member can assign to a dossier. The
- * standard tariff lives in src/lib/pricing.ts; a plan overrides it.
+ * Optional price lines staff can pick when they build a dossier's price
+ * (fixed prices, add-ons, discounts). The standard tariff lives in
+ * src/lib/pricing.ts. Discounts are stored as negative amounts.
  */
 export const pricePlans = pgTable(
   "price_plans",
@@ -12,6 +14,10 @@ export const pricePlans = pgTable(
     code: text().notNull(),
     nameFr: text().notNull(),
     nameEn: text().notNull(),
+    /** Null = the English name is used. */
+    nameDe: text(),
+    nameIt: text(),
+    kind: priceItemKind().notNull().default("base"),
     priceChf: money().notNull(),
     isActive: boolean().notNull().default(true),
   },

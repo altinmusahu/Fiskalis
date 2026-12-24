@@ -6,7 +6,9 @@ import { messages } from "./messages";
 import { users } from "./users";
 
 export const pushPlatform = pgEnum("push_platform", ["android", "ios"]);
-export const notificationKind = pgEnum("notification_kind", ["advisor_message", "dossier_completed"]);
+export const notificationKind = pgEnum("notification_kind", [
+  "advisor_message", "dossier_completed", "payment_due", "payment_received", "refund_completed", "cancellation_decided",
+]);
 export const notificationDeliveryState = pgEnum("notification_delivery_state", [
   "pending", "awaiting_receipt", "provider_accepted", "failed", "skipped",
 ]);
@@ -31,6 +33,10 @@ export const notifications = pgTable("notifications", {
   dossierId: uuid().notNull().references(() => dossiers.id, { onDelete: "cascade" }),
   messageId: uuid().references(() => messages.id, { onDelete: "cascade" }),
   readAt: tstz(),
+  /** When the worker may send the e-mail; null = no e-mail for this notification. */
+  emailAvailableAt: tstz(),
+  emailAttempts: integer().notNull().default(0),
+  emailSentAt: tstz(),
 }, (t) => [
   index("notifications_recipient_feed_idx").on(t.recipientId, t.createdAt.desc(), t.id.desc()),
   index("notifications_dossier_idx").on(t.dossierId),

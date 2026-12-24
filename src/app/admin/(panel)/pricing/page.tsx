@@ -41,17 +41,17 @@ async function Pricing({ searchParams }: { searchParams: Promise<Search> }) {
             </p>
             <p className="mt-2 text-ink-muted">
               Every dossier gets an automatic quote from this tariff (defined in <code>src/lib/pricing.ts</code>). Securities / crypto, foreign income,
-              self-employed and family AHV / IV discounts are flagged for manual review. A dossier&apos;s agreed price, then its price plan, override the quote.
+              self-employed and family AHV / IV discounts are flagged for manual review. The client pays the price saved in the dossier&apos;s price editor.
             </p>
           </section>
           <section className="overflow-x-auto rounded-2xl bg-white p-2 shadow-sm">
             {data.plans.length === 0 ? (
-              <div className="p-4"><Empty>No price plans. Dossiers use the published tariff above; add a plan only for a fixed-price exception.</Empty></div>
+              <div className="p-4"><Empty>No price plans. Dossiers use the published tariff above; add a plan for a fixed price, an add-on or a discount you use often.</Empty></div>
             ) : (
-              <table className="w-full min-w-[52rem] text-[0.9rem]">
+              <table className="w-full min-w-[76rem] text-[0.9rem]">
                 <thead>
                   <tr className="border-b border-navy/10">
-                    {["Code", "Name · French", "Name · English", "Price (CHF)", "Dossiers", "Active", ""].map((h) => <th key={h} className={th}>{h}</th>)}
+                    {["Code", "Name · French", "Name · English", "Name · German", "Name · Italian", "Type", "Price (CHF)", "Dossiers", "Active", ""].map((h) => <th key={h} className={th}>{h}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -62,7 +62,7 @@ async function Pricing({ searchParams }: { searchParams: Promise<Search> }) {
           </section>
           <div className="mt-4 flex flex-wrap items-center gap-4">
             <NewPricePlanForm />
-            <p className="text-[0.85rem] text-ink-muted">A plan&apos;s price is a default: each dossier keeps its own agreed price. Inactive plans stay on existing dossiers.</p>
+            <p className="text-[0.85rem] text-ink-muted">A plan&apos;s price is a default: each dossier keeps its own price lines. Inactive plans stay on existing dossiers.</p>
           </div>
         </>
       ) : (
@@ -82,11 +82,12 @@ async function Pricing({ searchParams }: { searchParams: Promise<Search> }) {
                     <td className={td}>{date(p.paidAt ?? p.createdAt)}</td>
                     <td className={td}><Link href={`/dossiers/${dossierId}?tab=payments`} className="font-semibold hover:underline">{clientName} {taxYear}</Link></td>
                     <td className={`${td} font-semibold`}>{chf(p.amountChf)}</td>
-                    <td className={td}>{p.method.toUpperCase()}</td>
+                    <td className={td}>{p.method?.toUpperCase() ?? "—"}</td>
                     <td className={td}><Pill status={p.status} /></td>
                     <td className={td}>{p.providerReference ?? "—"}</td>
                     <td className={td}>
-                      {p.status === "paid" && (
+                      {p.status === "pending" && <ActionButton path={`/api/admin/payments/${p.id}/cancel`} label="Cancel this payment" variant="danger" confirm="Close this open payment? The client can no longer use its link. The dossier isn't cancelled." />}
+                      {p.status === "paid" && p.provider !== "payrexx" && (
                         <ActionButton path={`/api/admin/payments/${p.id}/refund`} label="Mark refunded" variant="danger" confirm={`Mark ${chf(p.amountChf)} as refunded? Do the actual refund with the payment provider.`} />
                       )}
                     </td>

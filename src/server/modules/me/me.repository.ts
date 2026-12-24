@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, inArray, isNull, notInArray, sql } from "dri
 import type { DbExecutor } from "@/server/db/client";
 import {
   accessLogs,
+  cancellationRequests,
   cantons,
   checklistItems,
   consents,
@@ -10,12 +11,14 @@ import {
   documentRules,
   documents,
   documentTypes,
+  dossierPriceItems,
   dossiers,
   files,
   messages,
   payments,
   persons,
   pricePlans,
+  refunds,
   signatureRequests,
   situations,
   userSessions,
@@ -24,6 +27,8 @@ import {
   type NewPerson,
   type NewSituation,
 } from "@/server/db/schema";
+
+const activeFirst = [sql`(${dossiers.status} = 'cancelled')`, desc(dossiers.createdAt)];
 
 /**
  * Data access for the signed-in client. Every query is scoped by the user's
@@ -64,23 +69,26 @@ export class MeRepository {
   }
 
   // ── Dossiers ───────────────────────────────────────────────────────────────
+  /** The year's dossier. After a cancellation there can be several: the active one wins, then the latest. */
   async findDossier(userId: string, taxYear: number) {
     const [row] = await this.db
       .select({ dossier: dossiers, cantonCode: cantons.code })
       .from(dossiers)
       .innerJoin(cantons, eq(cantons.id, dossiers.cantonId))
       .where(and(eq(dossiers.clientId, userId), eq(dossiers.taxYear, taxYear)))
+      .orderBy(...activeFirst)
       .limit(1);
     return row ? { ...row.dossier, cantonCode: row.cantonCode.trim() } : undefined;
   }
 
+  /** Newest year first; within a year the active dossier comes before cancelled ones. */
   async listDossiers(userId: string) {
     return this.db
       .select({ id: dossiers.id, taxYear: dossiers.taxYear, status: dossiers.status, cantonCode: cantons.code })
       .from(dossiers)
       .innerJoin(cantons, eq(cantons.id, dossiers.cantonId))
       .where(eq(dossiers.clientId, userId))
-      .orderBy(desc(dossiers.taxYear));
+      .orderBy(desc(dossiers.taxYear), ...activeFirst);
   }
 
   async createDossier(data: NewDossier) {
@@ -369,10 +377,6 @@ export class MeRepository {
       .orderBy(asc(signatureRequests.createdAt));
   }
 
-  listPayments(dossierId: string) {
-    return this.db.select().from(payments).where(eq(payments.dossierId, dossierId)).orderBy(desc(payments.createdAt));
-  }
-
   async findPricePlan(id: string) {
     const [p] = await this.db.select().from(pricePlans).where(eq(pricePlans.id, id)).limit(1);
     return p;
@@ -430,7 +434,47 @@ export class MeRepository {
       documents: await this.db.select().from(documents).where(eq(documents.userId, userId)),
       messages: await this.db.select().from(messages).where(inArray(messages.dossierId, any)),
       consents: await this.listConsents(userId),
-      payments: await this.db.select().from(payments).where(inArray(payments.dossierId, any)),
+      priceItems: await this.db.select().from(dossierPriceItems).where(inArray(dossierPriceItems.dossierId, any)),
+      // Named columns: no payment links, provider ids or staff ids.
+      payments: await this.db
+        .select({
+          id: payments.id,
+          dossierId: payments.dossierId,
+          amountChf: payments.amountChf,
+          method: payments.method,
+          status: payments.status,
+          receiptNumber: payments.receiptNumber,
+          items: payments.itemsSnapshot,
+          createdAt: payments.createdAt,
+          paidAt: payments.paidAt,
+        })
+        .from(payments)
+        .where(inArray(payments.dossierId, any)),
+      refunds: await this.db
+        .select({
+          id: refunds.id,
+          paymentId: refunds.paymentId,
+          amountChf: refunds.amountChf,
+          status: refunds.status,
+          reason: refunds.reason,
+          createdAt: refunds.createdAt,
+          completedAt: refunds.completedAt,
+        })
+        .from(refunds)
+        .innerJoin(payments, eq(payments.id, refunds.paymentId))
+        .where(inArray(payments.dossierId, any)),
+      cancellationRequests: await this.db
+        .select({
+          id: cancellationRequests.id,
+          dossierId: cancellationRequests.dossierId,
+          reason: cancellationRequests.reason,
+          status: cancellationRequests.status,
+          createdAt: cancellationRequests.createdAt,
+          decidedAt: cancellationRequests.decidedAt,
+          decisionNote: cancellationRequests.decisionNote,
+        })
+        .from(cancellationRequests)
+        .where(inArray(cancellationRequests.dossierId, any)),
       signatureRequests: await this.db
         .select()
         .from(signatureRequests)

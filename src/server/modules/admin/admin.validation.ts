@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPriceStep, toCents } from "@/lib/money";
 import { SITUATION_CODES, type ChecklistCondition, type ChecklistPredicate } from "@/server/db/schema";
 
 const values = z.array(z.string().trim().min(1).max(60)).min(1).max(30);
@@ -54,12 +55,37 @@ const money = z
   .trim()
   .regex(/^\d{1,9}(\.\d{1,2})?$/, "Amount in CHF, e.g. 49.90");
 
+const PRICE_STEP = "Prices must be a multiple of CHF 0.05";
+const onPriceStep = (v: string) => !signedMoneyRegex.test(v) || isPriceStep(toCents(v));
+const signedMoneyRegex = /^-?\d{1,9}(\.\d{1,2})?$/;
+
+const priceKind = z.enum(["base", "addon", "discount", "adjustment"]);
+
+/** Discounts may be typed with or without a minus sign: the service stores them as negative. */
+export const priceItemsSchema = z.object({
+  items: z
+    .array(
+      z
+        .object({
+          pricePlanId: z.uuid().nullable().optional(),
+          kind: priceKind,
+          label,
+          quantity: z.number().int().min(1).max(99),
+          unitPriceChf: z.string().trim().regex(signedMoneyRegex, "Amount in CHF, e.g. 49.90").refine(onPriceStep, PRICE_STEP),
+        })
+        .refine((i) => (i.kind !== "base" && i.kind !== "addon") || !i.unitPriceChf.startsWith("-"), {
+          message: "Use a discount or an adjustment for a negative amount",
+          path: ["unitPriceChf"],
+        }),
+    )
+    .max(20),
+});
+export type PriceItemInput = z.infer<typeof priceItemsSchema>["items"][number];
+
 export const dossierPatchSchema = z
   .object({
     status: z.enum(["draft", "submitted", "in_progress", "completed", "cancelled"]).optional(),
     advisorId: z.uuid().nullable().optional(),
-    pricePlanId: z.uuid().nullable().optional(),
-    agreedPriceChf: money.nullable().optional(),
   })
   .strict();
 
@@ -100,16 +126,26 @@ export const newStaffSchema = z.object({
   role: z.enum(["advisor", "admin"]),
 });
 
-export const pricePlanSchema = z.object({
+const pricePlanFields = z.object({
   nameFr: label,
   nameEn: label,
-  priceChf: money,
+  nameDe: optionalLabel,
+  nameIt: optionalLabel,
+  kind: priceKind,
+  /** Discounts may be typed with or without a minus sign. */
+  priceChf: z.string().trim().regex(signedMoneyRegex, "Amount in CHF, e.g. 49.90").refine(onPriceStep, PRICE_STEP),
   isActive: z.boolean(),
 });
 
-export const newPricePlanSchema = pricePlanSchema.extend({
+const planSign = (p: { kind: string; priceChf: string }) => (p.kind !== "base" && p.kind !== "addon") || !p.priceChf.startsWith("-");
+const PLAN_SIGN = { message: "Only discounts and adjustments can be negative", path: ["priceChf"] };
+
+export const newPricePlanSchema = pricePlanFields.extend({
   code: z.string().trim().regex(/^[a-z][a-z0-9_]{1,39}$/, "lower_snake_case"),
-});
+}).refine(planSign, PLAN_SIGN);
+
+export const pricePlanSchema = pricePlanFields.refine(planSign, PLAN_SIGN);
+export type PricePlanInput = z.infer<typeof pricePlanSchema>;
 
 export const staffEmailSchema = z.object({ email: z.email().trim().toLowerCase() });
 export const staffCodeSchema = z.object({ email: z.email().trim().toLowerCase(), code: z.string().trim().regex(/^\d{6}$/) });

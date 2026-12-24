@@ -50,7 +50,7 @@ function adminPanel(request: NextRequest) {
 
   if (pathname === "/api" || pathname.startsWith("/api/")) {
     // Client endpoints don't exist on the admin host.
-    const clientApi = ["/api/me", "/api/auth", "/api/docs", "/api/openapi.json"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+    const clientApi = ["/api/me", "/api/auth", "/api/webhooks", "/api/docs", "/api/openapi.json"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
     return secure(clientApi ? notFound() : NextResponse.next());
   }
   // /admin/... is the internal folder, never a public address.

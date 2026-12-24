@@ -6,29 +6,35 @@ import { getAppDictionary, type AppDictionary } from "@/i18n/app";
 import { DEFAULT_LOCALE, hasLocale, type Locale } from "@/i18n/config";
 import { fmt, formatChf, formatDate } from "@/i18n/format";
 import type { DossierPrice } from "@/lib/pricing";
+import { PaymentCard } from "@/components/app/payment-card";
 import { requireOnboardedUser } from "@/server/auth/current-user";
 import { meService } from "@/server/modules/me";
+import { paymentsService } from "@/server/modules/payments";
 
-export default async function SignPage({ params }: PageProps<"/[lang]/sign">) {
+export default async function SignPage({ params, searchParams }: PageProps<"/[lang]/sign">) {
   const { lang } = await params;
   const locale = hasLocale(lang) ? lang : DEFAULT_LOCALE;
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
       <Suspense fallback={<Skeleton className="h-[30rem]" />}>
-        <Sign locale={locale} />
+        <Sign locale={locale} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Sign({ locale }: { locale: Locale }) {
+async function Sign({ locale, searchParams }: { locale: Locale; searchParams: PageProps<"/[lang]/sign">["searchParams"] }) {
   const { user, overview } = await requireOnboardedUser(locale);
-  const [t, data] = await Promise.all([getAppDictionary(locale), meService().signAndPay(user.id, overview.taxYear)]);
+  const [t, data, billing, sp] = await Promise.all([
+    getAppDictionary(locale),
+    meService().signAndPay(user.id, overview.taxYear),
+    paymentsService().billing(user.id, overview.dossier!.id),
+    searchParams,
+  ]);
   const s = t.sign;
   const pending = data?.signatures.filter((r) => r.status === "sent") ?? [];
   const document = data?.signatures.find((r) => r.unsignedFileId);
   const self = overview.self;
-  const paid = data?.payments.find((p) => p.status === "paid");
 
   return (
     <div className="flex flex-col gap-6">
@@ -91,15 +97,14 @@ async function Sign({ locale }: { locale: Locale }) {
             </section>
           )}
 
-          <section className="rounded-3xl bg-white p-5 shadow-sm">
-            <h2 className="font-bold">{s.payTitle}</h2>
-            {data && <PriceBreakdown price={data.price} s={s} />}
-            {paid ? (
-              <p className="mt-3"><Badge status="validated">{s.paid} · {formatDate(paid.paidAt ?? paid.createdAt, locale)}</Badge></p>
-            ) : (
-              <p className="mt-3 text-[0.85rem] text-ink-muted">{s.payPending}</p>
-            )}
-          </section>
+          <PaymentCard
+            billing={billing}
+            // An old agreed price that staff must correct is shown as an estimate.
+            estimate={data && <PriceBreakdown price={data.price.source === "agreed" ? { source: "plan", total: data.price.total } : data.price} s={s} />}
+            returned={typeof sp.payment === "string" && typeof sp.result === "string" ? { paymentId: sp.payment, result: sp.result } : null}
+            t={t}
+            locale={locale}
+          />
 
           {overview.advisor && (
             <section className="flex items-center gap-3 rounded-3xl bg-white p-5 shadow-sm">
@@ -113,14 +118,17 @@ async function Sign({ locale }: { locale: Locale }) {
   );
 }
 
-/** Base price, supplements, discount and VAT-inclusive total, shown before payment. */
+/** Estimate shown until staff agree on a price. */
 function PriceBreakdown({ price, s }: { price: DossierPrice; s: AppDictionary["sign"] }) {
-  if (price.source === "agreed") {
+  if (price.source !== "quote") {
     return (
-      <dl className="mt-3 flex items-center justify-between gap-3">
-        <dt className="text-ink-muted">{s.agreedPrice}</dt>
-        <dd className="text-right font-semibold">{formatChf(price.total)}</dd>
-      </dl>
+      <div className="mt-3">
+        <dl className="flex items-center justify-between gap-3">
+          <dt className="text-ink-muted">{s.estimate}</dt>
+          <dd className="text-right font-semibold">{formatChf(price.total)}</dd>
+        </dl>
+        <p className="mt-3 text-[0.85rem] text-ink-muted">{s.priceTbd}</p>
+      </div>
     );
   }
   const estimate = price.review.length > 0;

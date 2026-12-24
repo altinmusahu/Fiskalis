@@ -5,7 +5,7 @@ import { adminService, dossierPatchSchema } from "@/server/modules/admin";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** PATCH /api/admin/dossiers/{id} — status, advisor (admins), price plan, agreed price. */
+/** PATCH /api/admin/dossiers/{id} — status, advisor (admins). The price has its own route. */
 export const PATCH = staffApi<Ctx>(
   async (req, ctx, viewer) => {
     const { id } = parseParams(await ctx.params, z.object({ id: z.uuid() }));

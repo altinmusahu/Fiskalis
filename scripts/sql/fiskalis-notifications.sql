@@ -1,6 +1,6 @@
 -- Manual migration for the Fiskalis notifications feature.
 -- Requires the existing Fiskalis schema through 0008_admin_panel.sql.
--- Not tracked or executed by Drizzle. Review and apply separately.
+-- Superseded by drizzle/0009_adopt_notifications.sql: do not run it on new databases.
 BEGIN;
 SET LOCAL search_path TO public;
 

@@ -60,6 +60,24 @@ export const scanStatus = pgEnum("scan_status", ["pending", "clean", "infected",
 
 // ── Payments & signatures ───────────────────────────────────────────────────
 export const paymentMethod = pgEnum("payment_method", ["card", "twint", "invoice"]);
-export const paymentStatus = pgEnum("payment_status", ["pending", "paid", "failed", "refunded"]);
+export const paymentStatus = pgEnum("payment_status", [
+  "pending",
+  "paid",
+  "failed",
+  "refunded",
+  "cancelled",
+  "expired",
+  "partially_refunded",
+  "disputed",
+  "charged_back",
+]);
+export const priceItemKind = pgEnum("price_item_kind", ["base", "addon", "discount", "adjustment"]);
+export const refundStatus = pgEnum("refund_status", ["pending", "succeeded", "failed"]);
+export const cancellationStatus = pgEnum("cancellation_status", [
+  "requested",
+  "approved",
+  "declined",
+  "withdrawn",
+]);
 export const signaturePurpose = pgEnum("signature_purpose", ["mandate", "tax_return", "other"]);
 export const signatureStatus = pgEnum("signature_status", ["sent", "signed", "declined", "expired"]);

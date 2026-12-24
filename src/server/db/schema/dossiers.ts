@@ -48,11 +48,14 @@ export const dossiers = pgTable(
     status: dossierStatus().notNull().default("draft"),
     submittedAt: tstz(),
     pricePlanId: uuid().references(() => pricePlans.id, { onDelete: "set null" }),
+    /** Total of dossier_price_items; null until staff agree on a price. Never set directly. */
     agreedPriceChf: money(),
   },
   (t) => [
-    // Also serves as the index on client_id (leading column).
-    uniqueIndex("dossiers_client_tax_year_uq").on(t.clientId, t.taxYear),
+    // A cancelled dossier doesn't block a new one for the same year.
+    uniqueIndex("dossiers_client_tax_year_uq")
+      .on(t.clientId, t.taxYear)
+      .where(sql`${t.status} <> 'cancelled'`),
     index("dossiers_advisor_id_idx").on(t.advisorId),
     index("dossiers_canton_id_idx").on(t.cantonId),
     index("dossiers_price_plan_id_idx").on(t.pricePlanId),

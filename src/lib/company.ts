@@ -13,5 +13,11 @@ export const COMPANY = {
   email: "info@fiskalis.ch",
 } as const;
 
+/**
+ * VAT shown on receipts. Without a number, receipts have no VAT line.
+ * TODO: confirm the registration and rate before setting the number, e.g. "CHE-… MWST/TVA/IVA".
+ */
+export const COMPANY_VAT: { number: string | null; ratePermille: number } = { number: null, ratePermille: 81 };
+
 /** "Route du Tronchet 2, 1870 Monthey" — append the country in the reader's language. */
 export const COMPANY_ADDRESS = `${COMPANY.street}, ${COMPANY.postalCode} ${COMPANY.town}`;

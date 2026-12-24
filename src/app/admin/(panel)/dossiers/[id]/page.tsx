@@ -5,8 +5,12 @@ import { Suspense } from "react";
 import { ActionButton } from "@/components/admin/actions";
 import { ago, chf, date, RELATION, shortDate, when } from "@/components/admin/format";
 import { DossierControls, PaymentForm, ReplyForm, RequestDocument, ReviewActions, SignatureUpload } from "@/components/admin/forms";
+import { PriceEditor } from "@/components/admin/price-editor";
 import { ArrowLeftIcon } from "@/components/admin/icons";
 import { Empty, Initials, LineTabs, Panel, Pill, ScanPill, td, th, toneFor } from "@/components/admin/ui";
+import { getAppDictionary } from "@/i18n/app";
+import { locksPrice } from "@/lib/payment-status";
+import { planName, type PriceLine } from "@/lib/price-lines";
 import { getViewer } from "@/server/auth/current-staff";
 import { NotFoundError } from "@/server/lib/errors";
 import { adminService } from "@/server/modules/admin";
@@ -87,9 +91,7 @@ async function Dossier({ params, searchParams }: { params: Promise<{ id: string 
             id={id}
             status={d.dossier.status}
             advisorId={d.dossier.advisorId}
-            pricePlanId={d.dossier.pricePlanId}
-            agreedPriceChf={d.dossier.agreedPriceChf}
-            plans={d.plans}
+            price={{ total: d.price.total.toFixed(2), agreed: d.price.source === "agreed" }}
             staff={d.staff}
             canAssign={viewer.role === "admin"}
           />
@@ -370,7 +372,20 @@ function SignaturesTab({ d }: { d: Detail }) {
   );
 }
 
-const QUOTE_LINE: Record<string, string> = { single: "Single person", family: "Family", property: "Property", avsAiDiscount: "AHV / IV discount" };
+const QUOTE_KIND = { single: "base", family: "base", property: "addon", avsAiDiscount: "discount" } as const;
+
+/** Saved lines; before a price is agreed, a suggestion in the client's language that staff check and save. */
+async function priceLines(d: Detail): Promise<PriceLine[]> {
+  if (d.priceItems.length) return d.priceItems;
+  const { price } = d;
+  if (price.source === "quote") {
+    const { lines } = (await getAppDictionary(d.client.language)).sign;
+    return price.lines.map((l) => ({ pricePlanId: null, kind: QUOTE_KIND[l.kind], label: lines[l.kind], quantity: l.quantity, unitPriceChf: l.unitAmount.toFixed(2) }));
+  }
+  const plan = d.plans.find((p) => p.id === d.dossier.pricePlanId);
+  const total = price.source === "agreed" ? d.dossier.agreedPriceChf! : plan!.priceChf;
+  return [{ pricePlanId: plan?.id ?? null, kind: plan?.kind ?? "base", label: plan ? planName(plan, d.client.language) : `Tax return ${d.dossier.taxYear}`, quantity: 1, unitPriceChf: total }];
+}
 const REVIEW: Record<string, string> = {
   securities: "securities / crypto (tariff pending)",
   abroad: "foreign income or assets (tariff not defined)",
@@ -379,32 +394,40 @@ const REVIEW: Record<string, string> = {
   propertyCount: "rents out a home: confirm the number of properties",
 };
 
-function PaymentsTab({ d, isAdmin }: { d: Detail; isAdmin: boolean }) {
+async function PaymentsTab({ d, isAdmin }: { d: Detail; isAdmin: boolean }) {
   const price = d.price;
   const total = price.total.toFixed(2);
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <Panel title="Price shown to the client" aside={price.source === "agreed" ? "set by staff (agreed price or price plan)" : price.review.length ? "estimate: needs manual review" : "from the published tariff"}>
-        <table className="w-full text-[0.9rem]">
-          <tbody>
-            {price.source === "quote" && price.lines.map((l) => (
-              <tr key={l.kind} className="border-b border-navy/5">
-                <td className={td}>{QUOTE_LINE[l.kind]}{l.quantity > 1 ? ` × ${l.quantity}` : ""}</td>
-                <td className={`${td} text-right`}>{chf(String(l.amount))}</td>
-              </tr>
-            ))}
-            <tr>
-              <td className={`${td} font-semibold`}>Total incl. VAT</td>
-              <td className={`${td} text-right font-bold`}>{chf(total)}</td>
-            </tr>
-          </tbody>
-        </table>
+      <Panel title="Price" aside={price.source === "agreed" ? "agreed: this is what the client pays" : "not agreed yet: the client sees an estimate"}>
         {price.source === "quote" && price.review.length > 0 && (
-          <div className="mt-3 rounded-xl bg-[#fff1cf] px-4 py-3 text-[0.85rem] text-[#7a5a00]">
-            <p className="font-semibold">Set an agreed price before the client pays:</p>
+          <div className="mb-4 rounded-xl bg-[#fff1cf] px-4 py-3 text-[0.85rem] text-[#7a5a00]">
+            <p className="font-semibold">Check before you save the price:</p>
             <ul className="mt-1 list-disc pl-5">{price.review.map((r) => <li key={r}>{REVIEW[r]}</li>)}</ul>
           </div>
         )}
+        {price.source === "agreed" && d.priceItems.length === 0 && (
+          <p className="mb-4 rounded-xl bg-[#fff1cf] px-4 py-3 text-[0.85rem] text-[#7a5a00]">
+            The old price of {chf(d.dossier.agreedPriceChf)} isn&apos;t a multiple of CHF 0.05. Correct and save it before the client can pay.
+          </p>
+        )}
+        <PriceEditor
+          key={d.dossier.updatedAt.toISOString()}
+          dossierId={d.dossier.id}
+          language={d.client.language}
+          agreed={price.source === "agreed"}
+          initial={await priceLines(d)}
+          plans={d.plans}
+          locked={
+            d.dossier.status === "cancelled"
+              ? "This dossier is cancelled."
+              : d.payments.some((p) => p.status === "pending")
+                ? "A payment is open. Cancel it before you change the price."
+                : d.payments.some((p) => locksPrice(p.status))
+                  ? "This dossier is already paid."
+                  : null
+          }
+        />
       </Panel>
       <Panel title="Payments" aside={`Price: ${chf(total)}`}>
         {d.payments.length === 0 ? <Empty>No payments yet.</Empty> : (
@@ -415,10 +438,10 @@ function PaymentsTab({ d, isAdmin }: { d: Detail; isAdmin: boolean }) {
                 <tr key={p.id} className="border-b border-navy/5 last:border-0">
                   <td className={td}>{date(p.paidAt ?? p.createdAt)}</td>
                   <td className={`${td} font-semibold`}>{chf(p.amountChf)}</td>
-                  <td className={td}>{p.method.toUpperCase()}</td>
+                  <td className={td}>{p.method?.toUpperCase() ?? "—"}</td>
                   <td className={td}><Pill status={p.status} /></td>
                   <td className={td}>{p.providerReference ?? "—"}</td>
-                  <td className={td}>{isAdmin && p.status === "paid" && <ActionButton path={`/api/admin/payments/${p.id}/refund`} label="Mark refunded" variant="danger" confirm={`Mark ${chf(p.amountChf)} as refunded? Do the actual refund in TWINT / the card provider.`} />}</td>
+                  <td className={td}>{p.status === "pending" && <ActionButton path={`/api/admin/payments/${p.id}/cancel`} label="Cancel this payment" variant="danger" confirm="Close this open payment? The client can no longer use its link. The dossier isn't cancelled." />}{isAdmin && p.status === "paid" && p.provider !== "payrexx" && <ActionButton path={`/api/admin/payments/${p.id}/refund`} label="Mark refunded" variant="danger" confirm={`Mark ${chf(p.amountChf)} as refunded? Do the actual refund in TWINT / the card provider.`} />}</td>
                 </tr>
               ))}
             </tbody>

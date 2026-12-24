@@ -1,13 +1,16 @@
 import { Suspense } from "react";
 import { LanguagePicker, PhoneEditor, RevokeSessionButton, SignOutButton, SmsToggle } from "@/components/app/account-controls";
+import { BillingList } from "@/components/app/billing-list";
 import { Badge, Card, Initials, Skeleton } from "@/components/app/ui";
 import { getAppDictionary } from "@/i18n/app";
 import { DEFAULT_LOCALE, hasLocale, type Locale } from "@/i18n/config";
 import { cantonName, fmt, formatDate, relativeDay } from "@/i18n/format";
+import { COMPANY } from "@/lib/company";
 import { formatSwissPhone } from "@/server/auth/phone";
 import { requireOnboardedUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/client";
 import { MeRepository, meService } from "@/server/modules/me";
+import { paymentsService } from "@/server/modules/payments";
 
 export default async function AccountPage({ params }: PageProps<"/[lang]/account">) {
   const { lang } = await params;
@@ -23,10 +26,11 @@ export default async function AccountPage({ params }: PageProps<"/[lang]/account
 
 async function Account({ locale }: { locale: Locale }) {
   const { user, overview } = await requireOnboardedUser(locale);
-  const [t, account, cantons] = await Promise.all([
+  const [t, account, cantons, payments] = await Promise.all([
     getAppDictionary(locale),
     meService().account(user.id, user.sessionId),
     new MeRepository(getDb()).listCantons(),
+    paymentsService().list(user.id),
   ]);
   const a = t.account;
   const name = overview.user.name ?? overview.user.email ?? "";
@@ -99,6 +103,11 @@ async function Account({ locale }: { locale: Locale }) {
           </ul>
         </Card>
 
+        <Card className="md:col-span-2 xl:col-span-3">
+          <h2 id="billing" className="text-lg font-bold">{t.pay.billing}</h2>
+          <BillingList payments={payments} t={t.pay} locale={locale} />
+        </Card>
+
         <Card>
           <h2 className="text-lg font-bold">{a.privacy}</h2>
           <ul className="mt-4 flex flex-col divide-y divide-navy/10">
@@ -147,7 +156,7 @@ async function Account({ locale }: { locale: Locale }) {
             {a.downloadData}
           </a>
           <p className="mt-4 font-semibold text-orange-deep">{a.deleteAccount}</p>
-          <p className="mt-1 text-[0.85rem] text-ink-muted">{a.deleteHint}</p>
+          <p className="mt-1 text-[0.85rem] text-ink-muted">{fmt(a.deleteHint, { email: COMPANY.email })}</p>
         </Card>
       </div>
     </div>

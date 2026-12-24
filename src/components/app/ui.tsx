@@ -109,6 +109,13 @@ const BADGE: Record<string, string> = {
   signed: "bg-green-soft text-green",
   declined: "bg-[#fde0d8] text-orange-deep",
   expired: "bg-sand text-navy",
+  paid: "bg-green-soft text-green",
+  pending: "bg-yellow/70 text-navy",
+  failed: "bg-[#fde0d8] text-orange-deep",
+  partially_refunded: "bg-[#e3e8f3] text-navy",
+  refunded: "bg-sand text-navy",
+  disputed: "bg-[#fde0d8] text-orange-deep",
+  charged_back: "bg-[#fde0d8] text-orange-deep",
 };
 
 export function Badge({ status, children }: { status: string; children: ReactNode }) {

@@ -1,5 +1,6 @@
 import "server-only";
 import { z, type ZodType } from "zod";
+import { startPaymentSchema } from "@/server/modules/payments/payments.validation";
 import {
   consentStepSchema,
   dossierStepSchema,
@@ -117,6 +118,16 @@ export const clientPaths = {
     get: { tags: ["Me"], summary: "Redirect to a 5-minute link for one of your files", security: signedIn, operationId: "me_file", responses: { "302": { description: "Redirect to the file" }, ...unauthorized, "404": err("Not found") } },
   },
   "/api/me/submit": { post: me("Hand the dossier to the advisor (all documents must be in)", { operationId: "me_submit", responses: { "409": err("Documents missing / already sent") } }) },
+  "/api/me/payments": {
+    get: me("Your payments for every tax year", { operationId: "me_payments" }),
+    post: {
+      ...me("Start paying a dossier (returns the open payment if there is one)", { operationId: "me_payment_start", requestBody: body(startPaymentSchema) }),
+      responses: { "200": okJson("`checkoutUrl` to open"), ...unauthorized, "404": err("Not your dossier"), "409": err("Nothing to pay, already paid or being confirmed"), "429": err("Too many attempts"), "503": err("Payment is not available") },
+    },
+  },
+  "/api/me/payments/{id}": { get: me("One of your payments with its price lines and refunds", { operationId: "me_payment", parameters: [id], responses: { "404": err("Not found") } }) },
+  "/api/me/payments/{id}/receipt": { get: { tags: ["Me"], summary: "PDF receipt of a payment received", security: signedIn, operationId: "me_payment_receipt", parameters: [id, lang], responses: { "200": { description: "The receipt", content: { "application/pdf": {} } }, ...unauthorized, "404": err("No receipt") } } },
+  "/api/me/payments/{id}/cancel": { post: me("Cancel an open payment (never the dossier)", { operationId: "me_payment_cancel", parameters: [id], responses: { "404": err("Not found"), "409": err("Being prepared or confirmed") } }) },
   "/api/me/messages": {
     get: me("Conversation with the advisor (marks their messages as read)", { operationId: "me_messages" }),
     post: { ...me("Write to the advisor", { operationId: "me_message_send", requestBody: body(messageSchema) }), responses: { "201": okJson("Sent"), ...unauthorized } },
